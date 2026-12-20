@@ -1,0 +1,7 @@
+build*/
+private.json
+*.user
+check/
+*.traineddata
+*.exe
+*.dll

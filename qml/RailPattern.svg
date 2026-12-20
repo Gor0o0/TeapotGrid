@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="116" height="164" viewBox="0 0 116 164">
+ <defs>
+  <g id="sprig" fill="none" stroke="#92576b" stroke-width="1" stroke-linecap="round">
+   <path d="M0 24C-2 14 2 8 8 0M0 19C-9 13-9 8-7 6c5 1 7 6 7 13zM2 14c1-8 5-10 10-10 0 6-4 9-10 10z"/>
+   <path d="M-1 26c-4-1-8-4-9-8 4 0 8 2 9 8z"/>
+  </g>
+ </defs>
+ <g fill="none" stroke-linecap="round">
+  <path d="M-12 30Q44 98 126 116M-12 39Q43 107 126 125M-15 141Q36 140 86 178M20-15Q74 2 127 31"
+        stroke="#96717a" opacity=".23" stroke-width=".75"/>
+  <path d="M84 9c8 2 12 8 12 14-7-2-12-8-12-14zm12 14c-2-7 1-13 6-16 3 6 0 12-6 16z"
+        stroke="#a57f85" opacity=".35"/>
+ </g>
+ <g opacity=".40">
+  <use xlink:href="#sprig" x="30" y="16" transform="rotate(-12 30 16)"/>
+  <use xlink:href="#sprig" x="79" y="120" transform="rotate(18 79 120)"/>
+ </g>
+ <g opacity=".35" fill="#b08b61">
+  <circle cx="15" cy="111" r="1"/><circle cx="104" cy="62" r="1.25"/><circle cx="23" cy="153" r=".9"/>
+  <path d="m52 47 3 4-3 4-3-4zM102 143l2.4 3.4-2.4 3.4-2.4-3.4z"/>
+ </g>
+ <path d="M64 82c-5-8-12-3-10 1 2 4 7 7 10 10 3-3 8-6 10-10 2-4-5-9-10-1z" fill="#a9637b" opacity=".17"/>
+</svg>

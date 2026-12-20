@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="390" viewBox="0 0 280 390">
+  <defs>
+    <linearGradient id="glass" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fffaf4"/><stop offset="1" stop-color="#f8e5e3"/>
+    </linearGradient>
+    <linearGradient id="pressed" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#dfb1a3"/><stop offset=".54" stop-color="#bd887b"/><stop offset="1" stop-color="#a56a70"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ddc3a2"/><stop offset="1" stop-color="#b98c67"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Pressed tea specimen, a different motif from the wheel's repeated ornament. -->
+  <path d="M37 78 216 55 245 310 66 333Z" fill="#9b5366" opacity=".10"/>
+  <g transform="rotate(-7 135 180)">
+    <path d="M29 54H210L234 78V310H29Z" fill="url(#glass)" stroke="#d3a9a8" stroke-width="1.25"/>
+    <path d="M210 54V78H234" fill="#f3d9d5" stroke="#d3a9a8" stroke-width="1"/>
+    <path d="M45 73v14m0-14h14m-14 208v12h14m148 0h12v-12m0-186v-6" fill="none" stroke="#bb8c73" stroke-width="1" opacity=".8"/>
+    <g fill="none" stroke-linecap="round">
+      <path d="M100 271c33-21 51-51 49-87-1-26-12-52 8-83" stroke="#8e5363" stroke-width="1.7"/>
+      <path d="M143 213c-18-22-31-30-48-36m54 23c17-17 39-25 55-26m-57-14c-10-28-25-37-37-45m45-4 14-24m-26 144c-18 4-36 11-47 21" stroke="#9d6370" stroke-width="1.05"/>
+    </g>
+    <g stroke="#a06a70" stroke-linejoin="round" stroke-width="1">
+      <path d="M146 164c-31-1-44-11-55-27l-4-7-8-5 4-4-9-8 3-3-7-9c18 1 36 4 52 15l4 4 4 3 2 6 5 4 2 9c5 7 7 14 7 22Z" fill="url(#pressed)"/>
+      <path d="M147 205c12-25 24-37 47-42l8 1 8-3 5 1 8-2 2 3 6-1c-10 14-22 31-41 37l-7 1-5 4-8-1-8 3c-6 0-10-1-15-1Z" fill="url(#leaf)"/>
+      <path d="M141 213c-21 5-38-2-53-13l-6-4-5-7-7-3-2-5-7-6 4-2-6-7c20 1 44 3 58 13l6 4 3 5 7 4 1 7c4 5 7 10 7 14Z" fill="url(#pressed)"/>
+      <path d="M126 234c-6 15-12 22-27 28l-6 1-7 3-5-1-7 1 2-4-4-1c10-15 20-21 33-24l8-1 6-2Z" fill="url(#leaf)"/>
+      <path d="M153 115c-5-14-2-26 6-34l6-3 2-4 5-1 9-5c0 12-4 25-11 33l-5 4-5 1Z" fill="url(#leaf)"/>
+    </g>
+    <g fill="none" stroke="#865368" stroke-width=".76" opacity=".72" stroke-linecap="round">
+      <path d="M146 164c-23-23-42-38-65-54m42 31-3-12m-5 5-14-1m27 13-13 3m22 4-2-12"/>
+      <path d="M148 204c23-17 44-27 69-36m-42 20 8-15m-4 12 13 3m9-12 5 2"/>
+      <path d="M140 213c-23-24-48-30-72-41m34 14-12 1m21 3-4-9m14 15-13 1m20 6-2-10"/>
+      <path d="M124 235c-18 12-35 21-45 26m25-15-10 0m3 4-3 7m61-144 19-33"/>
+    </g>
+    <path d="M120 226l24 8-3 8-24-7Z" fill="#ead1a0" opacity=".85"/>
+    <path d="M65 143h22m-22 0v34m0 53v25m0 0h9" fill="none" stroke="#c49b86" stroke-width=".8" opacity=".65"/>
+  </g>
+
+  <!-- Small label and a paper clip; no reused iconography. -->
+  <g transform="rotate(8 170 309)">
+    <rect x="114" y="286" width="112" height="52" rx="3" fill="#a14a62" opacity=".11" transform="translate(2 4)"/>
+    <rect x="114" y="286" width="112" height="52" rx="3" fill="#efd5d0" stroke="#c9999f" stroke-width="1"/>
+    <path d="M126 302h21m-21 8h79m-79 7h66m-66 7h35" stroke="#a36372" stroke-width="1" stroke-linecap="round" opacity=".62"/>
+    <path d="M202 292v-10a3 3 0 0 1 6 0v13a2 2 0 0 1-4 0v-12" fill="none" stroke="#a6795e" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+  <g fill="none" stroke="#b48b75" stroke-linecap="round">
+    <path d="M235 122h15m-7.5-7.5v15M25 350h16m-8-8v16M230 347h26" opacity=".58"/>
+    <path d="M247 355h9M23 102h11" opacity=".35"/>
+  </g>
+</svg>

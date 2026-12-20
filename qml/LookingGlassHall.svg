@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+<defs>
+ <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4f293f"/><stop offset=".46" stop-color="#7d455c"/><stop offset=".83" stop-color="#a56775"/><stop offset="1" stop-color="#583149"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c5a5bb"/><stop offset=".50" stop-color="#e7b5b4"/><stop offset="1" stop-color="#f8d8ae"/></linearGradient>
+ <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a65d75"/><stop offset="1" stop-color="#643850"/></linearGradient>
+ <linearGradient id="alcove" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#51263e"/><stop offset=".64" stop-color="#6f3a55"/><stop offset="1" stop-color="#a06171"/></linearGradient>
+ <linearGradient id="light" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe2bd" stop-opacity=".27"/><stop offset="1" stop-color="#ffddd0" stop-opacity=".02"/></linearGradient>
+ <radialGradient id="haze"><stop stop-color="#fdd0b4" stop-opacity=".44"/><stop offset="1" stop-color="#fdd0b4" stop-opacity="0"/></radialGradient>
+ <clipPath id="window"><path d="M56 451V177C56 103 107 62 174 62S292 105 292 177V452Z"/></clipPath>
+</defs>
+<path d="M0 0h1200v700H0Z" fill="url(#wall)"/>
+<!-- Ceiling vault strips and skewed gallery panels. -->
+<path d="M0 0h1200v65L748 23 0 64Z" fill="#341c32" opacity=".53"/>
+<path d="M0 65 748 23 1200 65M0 75 748 33 1200 75" stroke="#d4a3a2" stroke-width="1.5" opacity=".52" fill="none"/>
+<path d="M334 78 697 55v445l-363 10ZM344 91l342-22v420l-342 10Z" fill="#d59e9e" stroke="#dba7a0" fill-opacity=".09" stroke-opacity=".44"/>
+<path d="M308 85 315 517M710 64v434M1155 81l-17 439" stroke="#deaaa0" opacity=".50" fill="none"/>
+<path d="M0 485 708 481 1200 508v45L0 540Z" fill="#3c2238" opacity=".56"/>
+<path d="M0 489 708 485 1200 512M0 516l708-10 492 32" stroke="#e5b09f" opacity=".48" fill="none"/>
+<!-- Tall left window, deeper pink sky and distant reversed silhouettes. -->
+<path d="M39 464V174C39 88 102 46 174 46s135 42 135 128v293Z" fill="#391d34" opacity=".74"/>
+<path d="M48 457V177C48 95 104 54 174 54s126 43 126 123V458Z" fill="#e1af9c" stroke="#f1c8b0" stroke-width="2"/>
+<path d="M56 451V177C56 103 107 62 174 62S292 105 292 177V452Z" fill="url(#glass)"/>
+<g clip-path="url(#window)">
+ <ellipse cx="92" cy="194" rx="39" ry="38" fill="#fff2c7" opacity=".77"/>
+ <path d="M46 303 73 284 99 300 128 271l32 30 39-48 38 40 56-23v182H47Z" fill="#a06c88" opacity=".64"/>
+ <path d="M44 342 83 331l20 12 16-17 17 10 18-21 25 6 22-18 25 30 37-30 38 26v136H44Z" fill="#75425d" opacity=".71"/>
+ <path d="M102 302v-31h9v-14h7v14h9v30m52-38v-30h12v-37l7-10 8 10v37h9v31m16 53v-42h8v-15l6-12 5 12v15h7v41" fill="#956781" opacity=".68"/>
+ <path d="m52 290 252-160v36L54 317Zm108 173 148-87v23l-107 64Z" fill="#fff2dc" opacity=".18"/>
+</g>
+<path d="M174 63v387M57 170l118-69 116 69M77 104l97 65 97-65m-213 135h233m-233 103h233" stroke="#7e4c64" stroke-width="2.6" fill="none"/>
+<path d="M176 63v388M57 242h234m-234 103h234" stroke="#f7cfb7" stroke-width="1" fill="none" opacity=".69"/>
+<path d="M35 452h275l8 13H31Z" fill="#c18888" stroke="#e0b0a2" stroke-width="1.5"/>
+<!-- Door recess is part of the building, not a floating illustration panel. -->
+<path d="M729 509V224c0-91 74-173 181-173s177 83 177 173v289Z" fill="#412338" opacity=".44"/>
+<path d="M744 507V222c0-88 69-158 166-158s163 72 163 158v288Z" fill="url(#alcove)" stroke="#d59a99" stroke-width="2"/>
+<path d="M757 508V223c0-81 65-147 153-147s149 67 149 147v287Z" fill="none" stroke="#f4baa6" stroke-opacity=".53"/>
+<path d="M774 500V220c0-74 60-128 136-128 79 0 132 56 132 128v284Z" fill="none" stroke="#bd8a95" stroke-opacity=".53"/>
+<ellipse cx="921" cy="313" rx="255" ry="230" fill="url(#haze)"/>
+<!-- Narrow mirrored sidelight with horizon deliberately opposite to the first window. -->
+<path d="M1100 432V177q8-46 46-65 37 19 39 65v263Z" fill="#74435e" stroke="#d6a695" stroke-width="2"/>
+<path d="M1107 425V180q8-39 39-57 27 16 31 57v252Z" fill="url(#glass)" opacity=".74"/>
+<path d="m1108 245 14 18 11-13 13 29 15-12 15 23v142l-69-7Z" fill="#9d6a86" opacity=".69"/>
+<path d="M1145 126v302m-37-216 68 3m-68 94 68 4" stroke="#80536a" stroke-width="2" fill="none"/>
+<!-- The floor and lifted reflections cross the whole stage. -->
+<path d="M0 526h1200v174H0Z" fill="url(#floor)"/>
+<polygon points="203.0,526 265.0,526 211.0,541 140.0,541" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="265.0,526 327.0,526 282.0,541 211.0,541" fill="#b46c7c" opacity="0.42"/>
+<polygon points="327.0,526 389.0,526 353.0,541 282.0,541" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="389.0,526 451.0,526 424.0,541 353.0,541" fill="#b46c7c" opacity="0.42"/>
+<polygon points="451.0,526 513.0,526 495.0,541 424.0,541" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="513.0,526 575.0,526 566.0,541 495.0,541" fill="#b46c7c" opacity="0.42"/>
+<polygon points="575.0,526 637.0,526 637.0,541 566.0,541" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="637.0,526 699.0,526 708.0,541 637.0,541" fill="#b46c7c" opacity="0.42"/>
+<polygon points="699.0,526 761.0,526 779.0,541 708.0,541" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="761.0,526 823.0,526 850.0,541 779.0,541" fill="#b46c7c" opacity="0.42"/>
+<polygon points="823.0,526 885.0,526 921.0,541 850.0,541" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="885.0,526 947.0,526 992.0,541 921.0,541" fill="#b46c7c" opacity="0.42"/>
+<polygon points="947.0,526 1009.0,526 1063.0,541 992.0,541" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="1009.0,526 1071.0,526 1134.0,541 1063.0,541" fill="#b46c7c" opacity="0.42"/>
+<polygon points="1071.0,526 1133.0,526 1205.0,541 1134.0,541" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="140.0,541 211.0,541 121.0,570 35.0,570" fill="#b46c7c" opacity="0.42"/>
+<polygon points="211.0,541 282.0,541 207.0,570 121.0,570" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="282.0,541 353.0,541 293.0,570 207.0,570" fill="#b46c7c" opacity="0.42"/>
+<polygon points="353.0,541 424.0,541 379.0,570 293.0,570" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="424.0,541 495.0,541 465.0,570 379.0,570" fill="#b46c7c" opacity="0.42"/>
+<polygon points="495.0,541 566.0,541 551.0,570 465.0,570" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="566.0,541 637.0,541 637.0,570 551.0,570" fill="#b46c7c" opacity="0.42"/>
+<polygon points="637.0,541 708.0,541 723.0,570 637.0,570" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="708.0,541 779.0,541 809.0,570 723.0,570" fill="#b46c7c" opacity="0.42"/>
+<polygon points="779.0,541 850.0,541 895.0,570 809.0,570" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="850.0,541 921.0,541 981.0,570 895.0,570" fill="#b46c7c" opacity="0.42"/>
+<polygon points="921.0,541 992.0,541 1067.0,570 981.0,570" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="992.0,541 1063.0,541 1153.0,570 1067.0,570" fill="#b46c7c" opacity="0.42"/>
+<polygon points="1063.0,541 1134.0,541 1239.0,570 1153.0,570" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="1134.0,541 1205.0,541 1325.0,570 1239.0,570" fill="#b46c7c" opacity="0.42"/>
+<polygon points="35.0,570 121.0,570 -5.0,613 -112.0,613" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="121.0,570 207.0,570 102.0,613 -5.0,613" fill="#b46c7c" opacity="0.42"/>
+<polygon points="207.0,570 293.0,570 209.0,613 102.0,613" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="293.0,570 379.0,570 316.0,613 209.0,613" fill="#b46c7c" opacity="0.42"/>
+<polygon points="379.0,570 465.0,570 423.0,613 316.0,613" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="465.0,570 551.0,570 530.0,613 423.0,613" fill="#b46c7c" opacity="0.42"/>
+<polygon points="551.0,570 637.0,570 637.0,613 530.0,613" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="637.0,570 723.0,570 744.0,613 637.0,613" fill="#b46c7c" opacity="0.42"/>
+<polygon points="723.0,570 809.0,570 851.0,613 744.0,613" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="809.0,570 895.0,570 958.0,613 851.0,613" fill="#b46c7c" opacity="0.42"/>
+<polygon points="895.0,570 981.0,570 1065.0,613 958.0,613" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="981.0,570 1067.0,570 1172.0,613 1065.0,613" fill="#b46c7c" opacity="0.42"/>
+<polygon points="1067.0,570 1153.0,570 1279.0,613 1172.0,613" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="1153.0,570 1239.0,570 1386.0,613 1279.0,613" fill="#b46c7c" opacity="0.42"/>
+<polygon points="1239.0,570 1325.0,570 1493.0,613 1386.0,613" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="-112.0,613 -5.0,613 -167.0,670 -301.0,670" fill="#b46c7c" opacity="0.42"/>
+<polygon points="-5.0,613 102.0,613 -33.0,670 -167.0,670" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="102.0,613 209.0,613 101.0,670 -33.0,670" fill="#b46c7c" opacity="0.42"/>
+<polygon points="209.0,613 316.0,613 235.0,670 101.0,670" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="316.0,613 423.0,613 369.0,670 235.0,670" fill="#b46c7c" opacity="0.42"/>
+<polygon points="423.0,613 530.0,613 503.0,670 369.0,670" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="530.0,613 637.0,613 637.0,670 503.0,670" fill="#b46c7c" opacity="0.42"/>
+<polygon points="637.0,613 744.0,613 771.0,670 637.0,670" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="744.0,613 851.0,613 905.0,670 771.0,670" fill="#b46c7c" opacity="0.42"/>
+<polygon points="851.0,613 958.0,613 1039.0,670 905.0,670" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="958.0,613 1065.0,613 1173.0,670 1039.0,670" fill="#b46c7c" opacity="0.42"/>
+<polygon points="1065.0,613 1172.0,613 1307.0,670 1173.0,670" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="1172.0,613 1279.0,613 1441.0,670 1307.0,670" fill="#b46c7c" opacity="0.42"/>
+<polygon points="1279.0,613 1386.0,613 1575.0,670 1441.0,670" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="1386.0,613 1493.0,613 1709.0,670 1575.0,670" fill="#b46c7c" opacity="0.42"/>
+<polygon points="-301.0,670 -167.0,670 -365.0,741 -532.0,741" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="-167.0,670 -33.0,670 -198.0,741 -365.0,741" fill="#b46c7c" opacity="0.42"/>
+<polygon points="-33.0,670 101.0,670 -31.0,741 -198.0,741" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="101.0,670 235.0,670 136.0,741 -31.0,741" fill="#b46c7c" opacity="0.42"/>
+<polygon points="235.0,670 369.0,670 303.0,741 136.0,741" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="369.0,670 503.0,670 470.0,741 303.0,741" fill="#b46c7c" opacity="0.42"/>
+<polygon points="503.0,670 637.0,670 637.0,741 470.0,741" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="637.0,670 771.0,670 804.0,741 637.0,741" fill="#b46c7c" opacity="0.42"/>
+<polygon points="771.0,670 905.0,670 971.0,741 804.0,741" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="905.0,670 1039.0,670 1138.0,741 971.0,741" fill="#b46c7c" opacity="0.42"/>
+<polygon points="1039.0,670 1173.0,670 1305.0,741 1138.0,741" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="1173.0,670 1307.0,670 1472.0,741 1305.0,741" fill="#b46c7c" opacity="0.42"/>
+<polygon points="1307.0,670 1441.0,670 1639.0,741 1472.0,741" fill="#f0c2ae" opacity="0.46"/>
+<polygon points="1441.0,670 1575.0,670 1806.0,741 1639.0,741" fill="#b46c7c" opacity="0.42"/>
+<polygon points="1575.0,670 1709.0,670 1973.0,741 1806.0,741" fill="#f0c2ae" opacity="0.46"/>
+<path d="M55 451 292 453 646 700 102 700Z" fill="url(#light)"/>
+<path d="M1106 424l68 8-61 268H871Z" fill="url(#light)"/>
+<path d="m33 661 150-47 107 86H40Zm955-8 142-39 70 37v49h-43Z" fill="#52314a" opacity=".22"/>
+</svg>
