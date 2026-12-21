@@ -6,7 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: teapotgrid-release-0110-windows
+concurrency:
+  group: teapotgrid-release-0110-windows
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -17,6 +19,10 @@ jobs:
         with:
           ref: '2df5a41df72376297e58adc4dfbbd849de46a877'
           persist-credentials: false
+      - name: Confirm the release commit
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne '2df5a41df72376297e58adc4dfbbd849de46a877') { throw 'Incorrect release commit.' }
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -31,7 +37,7 @@ jobs:
             mingw-w64-ucrt-x86_64-qt6-svg
             mingw-w64-ucrt-x86_64-qt6-imageformats
             mingw-w64-ucrt-x86_64-opencv
-            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-curl-winssl
             mingw-w64-ucrt-x86_64-tesseract-ocr
             mingw-w64-ucrt-x86_64-tesseract-data-eng
             mingw-w64-ucrt-x86_64-tesseract-data-rus
@@ -39,7 +45,6 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 2df5a41df72376297e58adc4dfbbd849de46a877
           stage="$PWD/portable"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$(cygpath -m /ucrt64)"
           cmake --build build --parallel 3
