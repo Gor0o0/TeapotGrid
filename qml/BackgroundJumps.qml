@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "NightPalette.js" as Night
 
 // This component is a sibling of the viewport. It never participates in
 // canvas geometry, content transforms, hit testing on the page, or export.
@@ -31,7 +32,7 @@ Item {
             height: rail.docked ? 26 : Math.min(179,Math.round(rail.height*.34))
             x: next ? rail.width-width : 0
             y: rail.docked ? rail.height-28 : Math.round(rail.midY-height/2)
-            Accessible.name: (next?"Следующий фон":"Предыдущий фон") + (entry ? " · "+entry.record.name : "")
+            Accessible.name: (next?qsTr("Следующий фон"):qsTr("Предыдущий фон")) + (entry ? " · "+entry.record.name : "")
             ToolTip.visible: hovered
             ToolTip.delay: 650
             ToolTip.text: Accessible.name
@@ -42,8 +43,8 @@ Item {
                     anchors.fill: parent
                     anchors.rightMargin: jump.next ? -7 : 1
                     anchors.leftMargin: jump.next ? 1 : -7
-                    color: "#503846"
-                    border.color: jump.hovered ? "#ffd8dd" : "#936b7e"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#503846", "surface")
+                    border.color: jump.hovered ? Night.color((typeof win !== "undefined" && win.night === true), "#ffd8dd", "edge") : Night.color((typeof win !== "undefined" && win.night === true), "#936b7e", "edge")
                     radius: 7
                     Image {
                         objectName: jump.next ? "nextPhoto" : "previousPhoto"
@@ -62,13 +63,13 @@ Item {
                     width: rail.docked ? 24 : 36
                     height: width; radius: width/2
                     x: jump.next ? (rail.docked ? 2 : 7) : parent.width-width-(rail.docked ? 2 : 7)
-                    color: jump.down ? "#87273f" : jump.hovered ? "#c41d4d" : "#fff8ee"
-                    border.color: "#d7adb1"
+                    color: jump.down ? Night.color((typeof win !== "undefined" && win.night === true), "#87273f", "surface") : jump.hovered ? Night.color((typeof win !== "undefined" && win.night === true), "#c41d4d", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#fff8ee", "surface")
+                    border.color: Night.color((typeof win !== "undefined" && win.night === true), "#d7adb1", "edge")
                     Text {
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: -2
                         text: jump.next ? "›" : "‹"
-                        color: jump.hovered || jump.down ? "white" : "#642039"
+                        color: jump.hovered || jump.down ? "white" : Night.color((typeof win !== "undefined" && win.night === true), "#642039", "ink")
                         font.bold: true
                         font.pixelSize: rail.docked ? 21 : 29
                     }
@@ -80,15 +81,15 @@ Item {
                     anchors.bottomMargin: 9
                     width: Math.min(parent.width-8,marker.implicitWidth+12)
                     height: 20; radius: 4
-                    color: "#e3372532"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#e3372532", "surface")
                     Note {
                         id: marker
                         anchors.centerIn: parent
                         width: parent.width-6
                         horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: 11
-                        color: "#fff5e8"
-                        text: "Фон "+(jump.target+1)
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#fff5e8", "ink")
+                        text: qsTr("Фон ")+(jump.target+1)
                     }
                 }
             }

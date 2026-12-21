@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "NightPalette.js" as Night
 
 FocusScope {
     id: panel
@@ -50,8 +51,8 @@ FocusScope {
         Keys.onEnterPressed: clicked()
         background: Rectangle {
             radius: 6
-            color: control.down ? "#fbe5df" : "transparent"
-            border.color: control.visualFocus ? "#c57479" : "transparent"
+            color: control.down ? Night.color((typeof win !== "undefined" && win.night === true), "#fbe5df", "surface") : "transparent"
+            border.color: control.visualFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#c57479", "edge") : "transparent"
         }
         // Only the artwork moves. The hit rectangle includes the caption at all times.
         contentItem: Item {
@@ -74,7 +75,7 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: parent.width < 55 ? 10 : 12
                 font.bold: true
-                color: "#a1234c"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#a1234c", "ink")
                 opacity: control.lift
             }
         }
@@ -91,18 +92,18 @@ FocusScope {
             id: rename
             objectName: "renameAction"
             slot: 0
-            text: "Имя"
-            Accessible.name: "Переименовать проект"
-            symbol: "ActionPen.svg"
+            text: qsTr("Имя")
+            Accessible.name: qsTr("Переименовать проект")
+            symbol: ((typeof win !== "undefined" && win.night === true) ? "ActionPenNight.svg" : "ActionPen.svg")
             onClicked: panel.editName()
         }
         ActionIcon {
             id: moveButton
             objectName: "moveAction"
             slot: 1
-            text: "Папка"
-            Accessible.name: "Переместить в папку"
-            symbol: "ActionFolder.svg"
+            text: qsTr("Папка")
+            Accessible.name: qsTr("Переместить в папку")
+            symbol: ((typeof win !== "undefined" && win.night === true) ? "ActionFolderNight.svg" : "ActionFolder.svg")
             property var pointerPress: null
             PointHandler {
                 acceptedButtons: Qt.LeftButton
@@ -118,9 +119,9 @@ FocusScope {
         ActionIcon {
             objectName: "statusButton"
             slot: 2
-            text: panel.project.done ? "Вернуть" : "Готово"
-            Accessible.name: panel.project.done ? "Вернуть в черновики" : "Завершить проект"
-            symbol: panel.project.done ? "ActionUndo.svg" : "ActionDone.svg"
+            text: panel.project.done ? qsTr("Вернуть") : qsTr("Готово")
+            Accessible.name: panel.project.done ? qsTr("Вернуть в черновики") : qsTr("Завершить проект")
+            symbol: panel.project.done ? ((typeof win !== "undefined" && win.night === true) ? "ActionUndoNight.svg" : "ActionUndo.svg") : ((typeof win !== "undefined" && win.night === true) ? "ActionDoneNight.svg" : "ActionDone.svg")
             onClicked: panel.commit("done", !panel.project.done)
         }
     }
@@ -134,7 +135,7 @@ FocusScope {
             y: 21
             width: 1
             height: 22
-            color: "#d7b2ad"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#d7b2ad", "surface")
         }
     }
     Item {
@@ -147,20 +148,20 @@ FocusScope {
             width: parent.width
             height: 28
             maximumLength: 70
-            placeholderText: "Название проекта"
+            placeholderText: qsTr("Название проекта")
             Accessible.name: placeholderText
             selectByMouse: true
             leftPadding: 7
             rightPadding: 7
-            color: "#441c2c"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#441c2c", "ink")
             font.pixelSize: 13
-            background: Rectangle { radius: 4; color: "#fffaf1"; border.color: "#be516b" }
+            background: Rectangle { radius: 4; color: Night.color((typeof win !== "undefined" && win.night === true), "#fffaf1", "surface"); border.color: Night.color((typeof win !== "undefined" && win.night === true), "#be516b", "edge") }
             onAccepted: panel.saveName()
             Keys.onEscapePressed: panel.dismiss()
         }
         Tag {
             objectName: "cancelAction"
-            text: "Отмена"
+            text: qsTr("Отмена")
             y: 31
             width: parent.width * .45 - 2
             height: 27
@@ -172,7 +173,7 @@ FocusScope {
         Tag {
             id: save
             objectName: "saveAction"
-            text: "Сохранить"
+            text: qsTr("Сохранить")
             y: 31
             x: parent.width * .45 + 2
             width: parent.width - x

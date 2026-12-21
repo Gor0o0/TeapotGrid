@@ -1,3 +1,4 @@
+#include "LocaleText.h"
 #include "Studio.h"
 #include "ImportLink.h"
 #include "XPost.h"
@@ -134,7 +135,7 @@ void Studio::run(QString what, std::function<Map()> job, std::function<void(Map)
         try {
             return job();
         } catch (...) {
-            return Map{{"error", "Не удалось завершить операцию. Проверьте файл и память."}};
+            return Map{{"error", QtUiText("Не удалось завершить операцию. Проверьте файл и память.")}};
         }
     }));
 }
@@ -181,13 +182,13 @@ void Studio::folder(QString oldName, QString name) {
             auto m = load(file);
             m["folder"] = name;
             if (!Project::valid(m) || !writeMap(file, m)) {
-                say("Не удалось переместить проект");
+                say(QtUiText("Не удалось переместить проект"));
                 refresh();
                 return;
             }
         }
     if (!writeMap(root + "folders.json", {{"names", next}}))
-        say("Не удалось сохранить папки");
+        say(QtUiText("Не удалось сохранить папки"));
     refresh();
 }
 void Studio::metadata(QString id, QString field, QVariant value) {
@@ -198,7 +199,7 @@ void Studio::metadata(QString id, QString field, QVariant value) {
     auto m = load(file);
     m[field] = value;
     if (!Project::valid(m) || !writeMap(file, m))
-        say("Ошибка сохранения проекта");
+        say(QtUiText("Ошибка сохранения проекта"));
     refresh();
 }
 void Studio::open(QString id) {
@@ -207,7 +208,7 @@ void Studio::open(QString id) {
     auto file = root + id + "/";
     auto m = load(file + "project.json");
     if (!Project::valid(m)) {
-        say("Не удалось открыть проект");
+        say(QtUiText("Не удалось открыть проект"));
         return;
     }
     path = file;
@@ -234,7 +235,7 @@ bool Studio::flush() {
         return true;
     project["modified"] = QDateTime::currentMSecsSinceEpoch();
     if (!Project::valid(project) || !writeMap(path + "project.json", project)) {
-        say("Не удалось сохранить. Проверьте диск.");
+        say(QtUiText("Не удалось сохранить. Проверьте диск."));
         return false;
     }
     unsaved = false;
@@ -281,12 +282,12 @@ void Studio::fetchLink(QString input) {
     if (kind == "x") return;
     if (kind == "bluesky" || kind == "mastodon" || kind == "commons") {
         if (!temp.isValid()) {
-            say("Нет временной папки. Выберите локальные файлы.");
+            say(QtUiText("Нет временной папки. Выберите локальные файлы."));
             return;
         }
         const auto source = ImportLink::label(kind);
         const auto rootDir = temp.path();
-        run("Загружаем открытый пост · " + source + "…", [input,rootDir] {
+        run(QtUiText("Загружаем открытый пост · ") + source + "…", [input,rootDir] {
             return ImportLink::post(input,rootDir);
         }, [this,source](Map result) {
             const auto paths = result["paths"].toStringList();
@@ -305,28 +306,28 @@ void Studio::fetchLink(QString input) {
                 post += caption;
             }
             emit staged();
-            auto summary = source + QString(" · В очередь добавлено: %1.").arg(paths.size());
-            if (result["previewCount"].toInt()>0)summary += " Для некоторых фото взята официальная уменьшенная копия.";
+            auto summary = source + QString(QtUiText(" · В очередь добавлено: %1.")).arg(paths.size());
+            if (result["previewCount"].toInt()>0)summary += QtUiText(" Для некоторых фото взята официальная уменьшенная копия.");
             emit publicPostRead(summary);
         });
         return;
     }
     if (kind.startsWith("local-")) {
-        say(ImportLink::label(kind) + ": загрузка из поста недоступна. Сохраните нужное фото и нажмите «Выбрать файлы».");
+        say(ImportLink::label(kind) + QtUiText(": загрузка из поста недоступна. Сохраните нужное фото и нажмите «Выбрать файлы»."));
         return;
     }
     if (kind != "image") {
         say(kind == "unsupported"
-            ? "Нужна ссылка на конкретный открытый пост или изображение. Вы также можете добавить локальные фото."
-            : "Нужна HTTPS-ссылка без логина и пароля на публичный пост или изображение.");
+            ? QtUiText("Нужна ссылка на конкретный открытый пост или изображение. Вы также можете добавить локальные фото.")
+            : QtUiText("Нужна HTTPS-ссылка без логина и пароля на публичный пост или изображение."));
         return;
     }
     if (!temp.isValid()) {
-        say("Нет временной папки. Выберите локальные файлы.");
+        say(QtUiText("Нет временной папки. Выберите локальные файлы."));
         return;
     }
     const auto rootDir = temp.path();
-    run("Загрузка изображения…", [input,rootDir] {
+    run(QtUiText("Загрузка изображения…"), [input,rootDir] {
         return ImportLink::download(input,rootDir);
     }, [this](Map result) {
         files({QUrl::fromLocalFile(result["path"].toString())});
@@ -335,17 +336,17 @@ void Studio::fetchLink(QString input) {
 }
 void Studio::telegram(QString link) {
     if (Media::postPath(link).isEmpty()) {
-        say("Нужна ссылка на конкретный публичный пост: https://t.me/канал/123. Можно вместо неё добавить файлы.");
+        say(QtUiText("Нужна ссылка на конкретный публичный пост: https://t.me/канал/123. Можно вместо неё добавить файлы."));
         return;
     }
     if (!temp.isValid()) {
-        say("Нет временной папки");
+        say(QtUiText("Нет временной папки"));
         return;
     }
     auto dir = temp.path() + "/" + QUuid::createUuid().toString(QUuid::Id128);
     QDir().mkpath(dir);
     run(
-        "Загрузка поста Telegram…", [=] { return Media::fetch(link, dir); },
+        QtUiText("Загрузка поста Telegram…"), [=] { return Media::fetch(link, dir); },
         [this](Map m) {
             for (QString f : m["paths"].toStringList())
                 pending << QUrl::fromLocalFile(f);
@@ -361,19 +362,19 @@ void Studio::telegram(QString link) {
 void Studio::importX(QString link) {
     const auto id = XPost::statusId(ImportLink::normalized(link));
     if (id.isEmpty()) {
-        say("Нужна HTTPS-ссылка на один открытый пост X или Twitter. Можно выбрать файлы.");
+        say(QtUiText("Нужна HTTPS-ссылка на один открытый пост X или Twitter. Можно выбрать файлы."));
         return;
     }
     if (!temp.isValid()) {
-        say("Нет временной папки. Выберите локальные файлы.");
+        say(QtUiText("Нет временной папки. Выберите локальные файлы."));
         return;
     }
     const auto rootDir = temp.path();
-    run("Проверяем открытый пост X · FxEmbed…", [this, id, rootDir] {
+    run(QtUiText("Проверяем открытый пост X · FxEmbed…"), [this, id, rootDir] {
         return XPost::fetch(id, rootDir, [this] {
             QMetaObject::invokeMethod(this, [this] {
-                if (!busy.startsWith("Проверяем открытый пост X")) return;
-                busy = "FxEmbed не ответил корректно. Пробуем vxTwitter…";
+                if (!busy.startsWith(QtUiText("Проверяем открытый пост X"))) return;
+                busy = QtUiText("FxEmbed не ответил корректно. Пробуем vxTwitter…");
                 emit running();
             }, Qt::QueuedConnection);
         });
@@ -389,12 +390,12 @@ void Studio::importX(QString link) {
         emit staged();
         const auto prior = result["previous"].toString();
         emit xRead((prior.isEmpty() ? QString() : prior + ". ") + result["source"].toString()
-                   + QString(" · В очередь добавлено фото: %1.").arg(files.size()));
+                   + QString(QtUiText(" · В очередь добавлено фото: %1.")).arg(files.size()));
     });
 }
 void Studio::commit(QString title, bool ocr, bool separate) {
     if (pending.isEmpty() && (project.isEmpty() || post.isEmpty())) {
-        say("Добавьте хотя бы один фон");
+        say(QtUiText("Добавьте хотя бы один фон"));
         return;
     }
     bool creating = project.isEmpty();
@@ -404,13 +405,13 @@ void Studio::commit(QString title, bool ocr, bool separate) {
         paths << u.toUrl().toLocalFile();
     QString copy = xCaptions.isEmpty() ? post : telegramCaption;
     run(
-        separate ? "Распознаём надписи…" : ocr ? "Импорт и OCR • по одной картинке…" : "Подготовка превью…",
+        separate ? QtUiText("Распознаём надписи…") : ocr ? QtUiText("Импорт и OCR • по одной картинке…") : QtUiText("Подготовка превью…"),
         [=] {
             return Media::ingest(paths, dir, copy, ocr, separate, [=](int i,int count){
-                const auto phase=separate ? "OCR и очистка" : ocr ? "Импорт и OCR" : "Импорт";
+                const auto phase=separate ? QtUiText("OCR и очистка") : ocr ? QtUiText("Импорт и OCR") : QtUiText("Импорт");
                 QMetaObject::invokeMethod(this, [this,phase,i,count]{
                     if (busy.isEmpty()) return;
-                    busy=QString("%1  ·  Фото %2 из %3").arg(phase).arg(i).arg(count);
+                    busy=QString(QtUiText("%1  ·  Фото %2 из %3")).arg(phase).arg(i).arg(count);
                     emit running();
                 },Qt::QueuedConnection);
             });
@@ -545,6 +546,42 @@ void Studio::toggleLayerAt(int index) {
     layers[index] = layer;
     s["layers"] = layers;
     replace(s);
+    emit reloadText();
+}
+void Studio::setAllLayersHidden(bool hidden) {
+    if (!busy.isEmpty() || project.isEmpty()) return;
+    auto composition = slide();
+    auto layers = composition["layers"].toList();
+    bool changedAny = false;
+    for (auto &entry : layers) {
+        auto layer = entry.toMap();
+        if (layer.value("hidden").toBool() == hidden) continue;
+        if (hidden) layer["hidden"] = true;
+        else layer.remove("hidden");
+        entry = layer;
+        changedAny = true;
+    }
+    if (!changedAny) return;
+    remember();
+    if (hidden) group.clear();
+    composition["layers"] = layers;
+    replace(composition);
+    emit reloadText();
+}
+void Studio::selectVisibleLayers() {
+    if (!busy.isEmpty() || project.isEmpty()) return;
+    const auto layers = slide()["layers"].toList();
+    List next;
+    for (int i = 0; i < layers.size(); ++i) {
+        const auto layer = layers[i].toMap();
+        if (!layer.value("hidden").toBool() && !layer.value("text").toString().trimmed().isEmpty())
+            next << i;
+    }
+    if (next.isEmpty()) return;
+    if (!next.contains(selected)) selected = next.last().toInt();
+    group = next.size() > 1 ? next : List{};
+    splitHistory();
+    emit changed();
     emit reloadText();
 }
 void Studio::select(int i) {
@@ -795,7 +832,7 @@ Map Studio::move(int i, double x, double y, bool snap) {
 }
 void Studio::addText(Map t) {
     if (t["text"].toString().trimmed().isEmpty()) {
-        say("Пустой текст");
+        say(QtUiText("Пустой текст"));
         return;
     }
     remember();
@@ -803,7 +840,7 @@ void Studio::addText(Map t) {
     list.prepend(t);
     project["texts"] = list;
     touch();
-    say("Добавлено в «Тексты»");
+    say(QtUiText("Добавлено в «Тексты»"));
 }
 void Studio::action(QString op, int i) {
     if (op == "undo" || op == "redo") {
@@ -890,7 +927,7 @@ void Studio::action(QString op, int i) {
             }
         const auto proposal=proposeTextPosition(s,l,other,sample);
         if (proposal.isEmpty()) {
-            say("Слой не помещается с полями. Уменьшите размер или ширину.");
+            say(QtUiText("Слой не помещается с полями. Уменьшите размер или ширину."));
             return;
         }
         splitHistory();
@@ -941,10 +978,10 @@ void Studio::area(QRectF rect, bool heal, bool original) {
         const auto key=a.value("original").toString();
         for(auto v:project.value("assets").toList())
             if(v.toMap()["file"].toString()==key) { a=v.toMap(); break; }
-        if(a["file"].toString()!=key) { say("Оригинал недоступен."); return; }
+        if(a["file"].toString()!=key) { say(QtUiText("Оригинал недоступен.")); return; }
     }
     run(
-        heal ? "Восстановление…" : "Распознавание области…",
+        heal ? QtUiText("Восстановление…") : QtUiText("Распознавание области…"),
         [=] { return Media::region(dir, a, rect, heal); },
         [=](Map m) {
             if (!heal) {
@@ -959,7 +996,7 @@ void Studio::area(QRectF rect, bool heal, bool original) {
             auto s = slide();
             s["image"] = m;
             replace(s);
-            say("Создана отдельная копия фона");
+            say(QtUiText("Создана отдельная копия фона"));
         });
 }
 void Studio::finishOcr(QString text) {
@@ -978,11 +1015,11 @@ void Studio::output(QUrl url, bool all) {
     auto dest = url.toLocalFile();
     int i = all ? -1 : project.value("current",-1).toInt();
     if (slides.isEmpty() || (!all && i<0)) {
-        emit exportFailed("Сначала нажмите «Сохранить как новый» в панели «Слайды».",all);
+        emit exportFailed(QtUiText("Сначала нажмите «Сохранить как новый» в панели «Слайды»."),all);
         return;
     }
     run(
-        "Экспорт PNG…", [=] { return Media::exportSlides(dir, slides, dest, i); },
+        QtUiText("Экспорт PNG…"), [=] { return Media::exportSlides(dir, slides, dest, i); },
         [this](Map m) {
             emit exported(QUrl::fromLocalFile(m["path"].toString()), m["count"].toInt());
         },

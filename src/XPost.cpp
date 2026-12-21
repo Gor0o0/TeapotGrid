@@ -1,3 +1,4 @@
+#include "LocaleText.h"
 #include "XPost.h"
 #include <QBuffer>
 #include <QElapsedTimer>
@@ -40,7 +41,7 @@ struct Budget {
 Reply request(const QUrl &url, int cap, Budget &budget) {
     const int ms=qMin(4000,budget.until-int(budget.clock.elapsed()));
     cap=qMin(cap,budget.bytes);
-    if (ms<=0 || cap<=0) return {0,{},"исчерпан лимит загрузки"};
+    if (ms<=0 || cap<=0) return {0,{},QtUiText("исчерпан лимит загрузки")};
 #ifdef TG_TEST
     if(qEnvironmentVariableIsSet("TG_X")) return fixture(url);
 #endif
@@ -72,9 +73,9 @@ Reply request(const QUrl &url, int cap, Budget &budget) {
         reply->error()==QNetworkReply::ProxyAuthenticationRequiredError))
         out.status=403;
     budget.bytes-=out.data.size();
-    if(large || out.data.size()>cap)out.error="слишком большой ответ";
-    else if(!timeout.isActive())out.error="истекло время ожидания";
-    else if(reply->error()!=QNetworkReply::NoError)out.error="ошибка сети";
+    if(large || out.data.size()>cap)out.error=QtUiText("слишком большой ответ");
+    else if(!timeout.isActive())out.error=QtUiText("истекло время ожидания");
+    else if(reply->error()!=QNetworkReply::NoError)out.error=QtUiText("ошибка сети");
     return out;
 }
 
@@ -111,21 +112,21 @@ struct Failure {
 Failure responseError(const Reply &r,const QJsonObject &root={}) {
     const auto c=r.status;
     if(c>=300 && c<500){
-        if(c==404 || c==410)return {QString("пост или фото не найдены (HTTP %1)").arg(c),true};
-        if(c==429)return {"лимит запросов (HTTP 429)",true};
-        if(c<400)return {"переадресация запрещена",true};
-        return {QString("доступ отклонён (HTTP %1)").arg(c),true};
+        if(c==404 || c==410)return {QString(QtUiText("пост или фото не найдены (HTTP %1)")).arg(c),true};
+        if(c==429)return {QtUiText("лимит запросов (HTTP 429)"),true};
+        if(c<400)return {QtUiText("переадресация запрещена"),true};
+        return {QString(QtUiText("доступ отклонён (HTTP %1)")).arg(c),true};
     }
     if(restricted(root) || (!root["tweet"].isObject() && !root["tweetID"].isString() &&
-       restricted(QJsonObject{{"message",root["text"]}})))return {"пост закрыт, удалён или требует входа",true};
+       restricted(QJsonObject{{"message",root["text"]}})))return {QtUiText("пост закрыт, удалён или требует входа"),true};
     if(root.isEmpty() && !r.data.startsWith("\xff\xd8") && !r.data.startsWith("\x89PNG") && !r.data.startsWith("RIFF")){
         const auto head=QString::fromUtf8(r.data.left(16384));
         if(restricted(QJsonObject{{"message",head}}))
-            return {"сервис ограничил доступ или пост недоступен",true};
+            return {QtUiText("сервис ограничил доступ или пост недоступен"),true};
     }
-    if(c>=500)return {QString("ошибка сервиса (HTTP %1)").arg(c)};
+    if(c>=500)return {QString(QtUiText("ошибка сервиса (HTTP %1)")).arg(c)};
     if(!r.error.isEmpty())return {r.error};
-    if(c!=200)return {"неверный ответ"};
+    if(c!=200)return {QtUiText("неверный ответ")};
     return {};
 }
 
@@ -142,25 +143,25 @@ Failure parse(const Reply &r, bool vx, const QString &id, QString &text, QString
     const auto media=tweet["media"].toObject();
     if((!vx && root["code"].toInt()!=200) || (vx && root.contains("code") && root["code"].toInt()!=200) || tweet[vx?"tweetID":"id"].toString()!=id ||
        !tweet["text"].isString() || (root.contains("error") && !root["error"].isNull() && root["error"]!=QJsonValue(false)) ||
-       !root["errors"].toArray().isEmpty())return {"неверный ответ или другой номер поста"};
+       !root["errors"].toArray().isEmpty())return {QtUiText("неверный ответ или другой номер поста")};
     text=tweet["text"].toString().trimmed();
-    if(text.size()>30000)return {"слишком длинная подпись"};
+    if(text.size()>30000)return {QtUiText("слишком длинная подпись")};
     const auto items=vx ? tweet["media_extended"] : (media.contains("all") ? media["all"] : media["photos"]);
-    if(!items.isArray() && !items.isUndefined())return {"неверный список фото"};
+    if(!items.isArray() && !items.isUndefined())return {QtUiText("неверный список фото")};
     for(auto v:items.toArray()){
         auto item=v.toObject();
         const auto kind=item["type"].toString();
         if(kind=="video" || kind=="gif" || kind=="animated_gif" || kind=="mosaic_photo")continue;
-        if(kind!=(vx?"image":"photo"))return {"неизвестный тип вложения"};
+        if(kind!=(vx?"image":"photo"))return {QtUiText("неизвестный тип вложения")};
         auto url=item["url"].toString();
-        if(!photoUrl(url))return {"недопустимый адрес фото"};
+        if(!photoUrl(url))return {QtUiText("недопустимый адрес фото")};
         const auto path=QUrl(url).path().section('.',0,0);
         for (const auto &previous:urls)
-            if(QUrl(previous).path().section('.',0,0)==path)return {"повтор фото"};
-        if(urls.size()>=4)return {"неверное число или повтор фото"};
+            if(QUrl(previous).path().section('.',0,0)==path)return {QtUiText("повтор фото")};
+        if(urls.size()>=4)return {QtUiText("неверное число или повтор фото")};
         urls<<url;
     }
-    if(urls.isEmpty())return {"нет отдельных фотографий"};
+    if(urls.isEmpty())return {QtUiText("нет отдельных фотографий")};
     return {};
 }
 
@@ -169,7 +170,7 @@ Failure download(const QStringList &urls, Budget &budget, const QString &dir, QS
         auto r=request(QUrl(url,QUrl::StrictMode),12*1024*1024,budget);
         const bool json=r.data.startsWith('{') || r.data.startsWith(' ') || r.data.startsWith('\n');
         auto err=responseError(r,json?QJsonDocument::fromJson(r.data).object():QJsonObject());
-        if(!err.reason.isEmpty())return {QString("фото %1, ").arg(files.size()+1)+err.reason,err.stop};
+        if(!err.reason.isEmpty())return {QString(QtUiText("фото %1, ")).arg(files.size()+1)+err.reason,err.stop};
         QBuffer input(&r.data);
         input.open(QIODevice::ReadOnly);
         QImageReader decoder(&input);
@@ -177,19 +178,19 @@ Failure download(const QStringList &urls, Budget &budget, const QString &dir, QS
         const auto size=decoder.size();
         if((format!="jpeg" && format!="png" && format!="webp") || size.isEmpty() ||
            size.width()>16000 || size.height()>16000 || qint64(size.width())*size.height()>24000000 ||
-           decoder.read().isNull())return {"повреждённое или слишком большое фото"};
+           decoder.read().isNull())return {QtUiText("повреждённое или слишком большое фото")};
         const auto suffix=format=="jpeg"?QByteArray("jpg"):format;
         const auto name=dir+QString("/X-%1.").arg(files.size()+1)+QString::fromLatin1(suffix);
         QFile file(name);
         if(!file.open(QIODevice::WriteOnly) || file.write(r.data)!=r.data.size() || !file.flush())
-            return {"не удалось записать фото",true};
+            return {QtUiText("не удалось записать фото"),true};
         files<<name;
     }
     return {};
 }
 }
 Map XPost::fetch(const QString &id,const QString &root,std::function<void()> switching) {
-    if(id.isEmpty() || statusId("https://x.com/i/status/"+id)!=id)return {{"error","Неверный номер поста X."}};
+    if(id.isEmpty() || statusId("https://x.com/i/status/"+id)!=id)return {{"error",QtUiText("Неверный номер поста X.")}};
     Budget budget;
     budget.clock.start();
     QStringList issues;
@@ -203,7 +204,7 @@ Map XPost::fetch(const QString &id,const QString &root,std::function<void()> swi
         auto err=parse(request(QUrl(base+id),1024*1024,budget),vx,id,text,urls);
         if(err.reason.isEmpty()){
             QTemporaryDir temp(root+"/x-XXXXXX");
-            if(!temp.isValid())return {{"error","Нет временной папки. Добавьте файлы вручную."}};
+            if(!temp.isValid())return {{"error",QtUiText("Нет временной папки. Добавьте файлы вручную.")}};
             err=download(urls,budget,temp.path(),files);
             if(err.reason.isEmpty()){
                 temp.setAutoRemove(false); // now owned by Studio's temporary parent directory
@@ -213,5 +214,5 @@ Map XPost::fetch(const QString &id,const QString &root,std::function<void()> swi
         issues<<source+" — "+err.reason;
         if(err.stop || budget.bytes<=0 || budget.clock.elapsed()>=22000)break;
     }
-    return {{"error",issues.join(". ")+". Добавьте локальные файлы."}};
+    return {{"error",issues.join(". ")+QtUiText(". Добавьте локальные файлы.")}};
 }

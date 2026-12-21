@@ -1,4 +1,5 @@
 import QtQuick
+import "NightPalette.js" as Night
 
 Item {
     id: hall
@@ -8,9 +9,9 @@ Item {
     Image {
         objectName: "settingsHallBackground"
         anchors.fill: parent
-        source: hall.visible ? "LookingGlassHall.svg" : ""
+        source: hall.visible ? ((typeof win !== "undefined" && win.night === true) ? "LookingGlassHallNight.svg" : "LookingGlassHall.svg") : ""
         fillMode: Image.Stretch
-        opacity: .21
+        opacity: win.night ? .43 : .21
     }
     // Dissolve the left side into the paper backing without masking the door.
     Rectangle {
@@ -18,17 +19,17 @@ Item {
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.00; color: "#f0fff9f1" }
-            GradientStop { position: 0.13; color: "#ccfff9f1" }
-            GradientStop { position: 0.29; color: "#82fff9f1" }
-            GradientStop { position: 0.44; color: "#29fff9f1" }
-            GradientStop { position: 0.58; color: "#00fff9f1" }
-            GradientStop { position: 1.00; color: "#00fff9f1" }
+            GradientStop { position: 0.00; color: Night.color((typeof win !== "undefined" && win.night === true), "#f0fff9f1", "surface") }
+            GradientStop { position: 0.13; color: Night.color((typeof win !== "undefined" && win.night === true), "#ccfff9f1", "surface") }
+            GradientStop { position: 0.29; color: Night.color((typeof win !== "undefined" && win.night === true), "#82fff9f1", "surface") }
+            GradientStop { position: 0.44; color: Night.color((typeof win !== "undefined" && win.night === true), "#29fff9f1", "surface") }
+            GradientStop { position: 0.58; color: Night.color((typeof win !== "undefined" && win.night === true), "#00fff9f1", "surface") }
+            GradientStop { position: 1.00; color: Night.color((typeof win !== "undefined" && win.night === true), "#00fff9f1", "surface") }
         }
     }
     SettingsSetPiece {
         objectName: "settingsHallDoor"
-        opacity: .33
+        opacity: win.night ? .60 : .33
         concept: 1
         roomMode: true
         hoveredSection: hall.activeSection

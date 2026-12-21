@@ -49,8 +49,59 @@ inline int fontsCheck(QQuickWindow *window, Studio &db, StudioFonts &fonts, bool
     if (db.path.isEmpty()) return 1;
     db.apply({{"text", "Tea garden — Чайная"}});
 
+    auto byId = [&](const char *id){ return lookup(window->contentItem(),QString::fromLatin1(id)); };
+    int ruFonts=0;
+    for (const auto &font : fonts.catalog()) ruFonts += font.toMap()["cyrillic"].toBool();
+    expect(fonts.catalog().size() == 35 && ruFonts == 32, "verified catalog has 35 online families, 32 with Cyrillic");
     expect(click("fontPickerButton"), "font picker button");
+    auto *search=byId("fontSearch");
+    auto *scroll=byId("fontCatalogList");
+    if (!search || !scroll) return 1;
     window->grabWindow().save("fonts-picker.png");
+    expect(scroll->property("contentHeight").toReal() > scroll->height()*3, "font list stays compact and scrollable");
+    search->setProperty("text","Bebas"); QTest::qWait(150);
+    expect(byId("chooseFont-bebasneue") && !byId("chooseFont-caveat"), "find family by name");
+    expect(click("fontFilterButton"), "separate font filter opens");
+    expect(click("fontCyrillicFilter"), "apply Cyrillic requirement");
+    expect(!byId("chooseFont-bebasneue"), "Latin-only family excluded by Cyrillic filter");
+    search->setProperty("text",""); QTest::qWait(120);
+    auto *styleTrigger = byId("fontStylesTrigger");
+    if (!styleTrigger) return 1;
+    auto move = [&](QQuickItem *item) {
+        QTest::mouseMove(window, item->mapToScene(item->boundingRect().center()).toPoint());
+        QTest::qWait(270);
+    };
+    expect(!byId("fontStyle-serif"), "styles start collapsed");
+    window->grabWindow().save("fonts-filter-compact.png");
+    move(styleTrigger);
+    auto *styleOption = byId("fontStyle-serif");
+    expect(styleOption, "hover opens styles");
+    if (!styleOption) return 1;
+    move(styleOption);
+    expect(styleOption->isVisible(), "styles remain available while hovering over options");
+    window->grabWindow().save("fonts-filter-hover.png");
+    expect(click("fontStyle-serif"), "choose Serif category");
+    move(byId("fontCyrillicFilter"));
+    expect(!byId("fontStyle-serif"), "styles collapse after leaving");
+    expect(byId("chooseFont-alice") && !byId("chooseFont-roboto"), "Cyrillic and Serif filters combine");
+    window->grabWindow().save("fonts-filter.png");
+    QTest::keyClick(window, Qt::Key_Escape); QTest::qWait(180);
+    expect(byId("fontSearch") && !byId("fontCyrillicFilter"), "Escape closes only the separate filter panel");
+    search->setProperty("text","Alice"); QTest::qWait(120);
+    expect(click("chooseFont-alice"), "new Google Font selected via the filtered list");
+    expect(waitFor([&] { return fonts.pending().isEmpty(); }, 23000), "new font download resolved");
+    expect(StudioFonts::family("alice") == "Alice" && layer().value("fontId") == "alice",
+           "new font registered and used by Qt in the layer");
+    expect(click("fontPickerButton"), "reopen picker");
+    expect(click("fontFilterButton"), "reopen filters");
+    expect(click("fontOfflineFilter"), "filter offline fonts");
+    expect(byId("chooseFont-alice") && !byId("chooseFont-literata"),
+           "offline filter keeps downloaded font and hides uninstalled one");
+    expect(click("resetFontFilters"), "reset font filters");
+    QTest::keyClick(window, Qt::Key_Escape); QTest::qWait(150);
+    search = byId("fontSearch");
+    if (!search) return 1;
+    search->setProperty("text","Caveat"); QTest::qWait(120);
     expect(click("chooseFont-caveat"), "select font from catalog");
     expect(waitFor([&] { return fonts.pending().isEmpty(); }, 23000), "font download resolved");
     expect(layer().value("fontId") == "caveat", "selected font applied to text layer");
@@ -78,6 +129,10 @@ inline int fontsCheck(QQuickWindow *window, Studio &db, StudioFonts &fonts, bool
     expect(waitFor([&] { return !fonts.measuring() && fonts.sizes().value("cache").toLongLong() > 0; }),
            "measured cache on settings open");
     window->grabWindow().save("fonts-storage.png");
+    if (auto *content=byId("settingsContent")) {
+        content->setProperty("contentY",qMax(0.,content->property("contentHeight").toReal()-content->height()));
+        QTest::qWait(200);
+    }
     expect(click("clearFontCache"), "clear cache via user interface");
     expect(waitFor([&] { return !fonts.measuring() && fonts.sizes().value("cache").toLongLong() == 0; }),
            "clear actual disposable cache");

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="132" viewBox="0 0 210 132">
+<defs>
+<linearGradient id="china" x1="0%" y1="0%" x2="100%" y2="86%"><stop stop-color="#c5b9da"/><stop offset=".58" stop-color="#bfb1d6"/><stop offset="1" stop-color="#a090bc"/></linearGradient>
+<linearGradient id="tea" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#87375d"/><stop offset="1" stop-color="#6e598f"/></linearGradient>
+</defs>
+<path d="M157 47C191 20 217 49 191 76Q179 89 150 94l3-14c41-6 46-43 8-20Z" fill="#8b76ae" stroke="#4c3f62" stroke-width="2.6"/>
+<path d="M27 33c3 52 24 76 63 83 32 6 72-15 80-83Z" fill="url(#china)" stroke="#4c3f62" stroke-width="2.8"/>
+<ellipse cx="98.5" cy="34" rx="71.5" ry="25" fill="#b7a8d1" stroke="#4c3f62" stroke-width="2.8"/>
+<ellipse cx="98.5" cy="37" rx="60" ry="16" fill="url(#tea)" stroke="#745f97" stroke-width="1.1"/>
+<path d="M51 40q20-14 54-8m19 7q13-2 22-1" fill="none" stroke="#a18dc1" stroke-opacity=".71" stroke-linecap="round" stroke-width="2.1"/>
+<path d="M32 52q64 34 131 1M45 85q47 34 104-1" stroke="#725e93" stroke-width="1.6" fill="none"/>
+<path d="M99 97c-35-20-11-34 0-21 11-13 35 1 0 21Zm-34-12-5-7 5-6 5 7Zm69 0-5-6 5-7 5 6Z" fill="#953d67"/>
+<path d="M43 64q4 10 11 17m3 9 4 4" fill="none" stroke="#c5b9da" stroke-width="3" stroke-linecap="round"/>
+</svg>

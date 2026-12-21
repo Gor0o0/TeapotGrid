@@ -1,9 +1,12 @@
+#include "LocaleUi.h"
 #include "Studio.h"
 #include "StudioFonts.h"
 #include "TypePreview.h"
 #include "ImportUi.h"
+#include "RewriteService.h"
 #include <QDir>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QImageReader>
 #include <QLockFile>
 #include <QQmlApplicationEngine>
@@ -24,6 +27,7 @@ int main(int argc, char **argv) {
 #endif
     QGuiApplication app(argc, argv);
     app.setApplicationName("TeapotGrid");
+    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qml/AppIcon.png")));
     QQuickStyle::setStyle("Basic");
     QImageReader::setAllocationLimit(192);
     QThreadPool::globalInstance()->setMaxThreadCount(1);
@@ -50,16 +54,37 @@ int main(int argc, char **argv) {
     StudioFonts studioFonts(studio);
     qmlRegisterType<TypePreview>("Teapot", 1, 0, "TypePreview");
     ImportUi ui;
+    RewriteService rewriter;
     QQmlApplicationEngine engine;
+    LocaleUi localeUi(engine);
+    engine.rootContext()->setContextProperty("localeUi", &localeUi);
+    QObject::connect(&localeUi, &LocaleUi::languageChanged, &studioFonts, &StudioFonts::availabilityChanged);
     engine.addImageProvider("queue",ui.photos);
     engine.rootContext()->setContextProperty("importUi",&ui);
     QObject::connect(&studio,&Studio::staged,&engine,[&]{ui.sync(studio.pending);});
     engine.rootContext()->setContextProperty("studio", &studio);
     engine.rootContext()->setContextProperty("studioFonts", &studioFonts);
+    engine.rootContext()->setContextProperty("rewriteService", &rewriter);
+#ifdef TG_TEST
+    engine.rootContext()->setContextProperty("teapotTestLaunch",
+        app.arguments().contains("--check") || app.arguments().contains("--again"));
+#endif
     engine.load(QUrl("qrc:/qml/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 2;
 #ifdef TG_TEST
+    if (app.arguments().contains("--check-app-icon")) {
+        const auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        if (!window || window->icon().isNull()) return 4;
+        for (int size : {16, 32, 256}) {
+            const auto bitmap = window->icon().pixmap(size, size).toImage();
+            if (bitmap.size() != QSize(size, size) || !bitmap.hasAlphaChannel() ||
+                qAlpha(bitmap.pixel(0, 0)) != 0 || qAlpha(bitmap.pixel(size / 2, size / 2)) != 255)
+                return 5;
+        }
+        qInfo("PASS application window icon with transparent corners at 16, 32 and 256 px");
+        return 0;
+    }
     if (qEnvironmentVariableIsSet("TG_PUBLIC_POST") && app.arguments().contains("--check"))
         return publicPostCheck(qobject_cast<QQuickWindow *>(engine.rootObjects().first()),studio);
     if (app.arguments().contains("--public-live")) {

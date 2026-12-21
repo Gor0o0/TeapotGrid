@@ -4,6 +4,7 @@ Item {
     id: watch
 
     required property bool motionAllowed
+    property bool nightMode: false
     required property bool running
     readonly property bool winding: gesture.running
     property int beat: 0
@@ -80,7 +81,7 @@ Item {
     Image {
         objectName: "watchChain"
         anchors.fill: parent
-        source: "ExitChain.svg"
+        source: watch.nightMode ? "ExitChainNight.svg" : "ExitChain.svg"
     }
     Item {
         x: 40
@@ -92,44 +93,44 @@ Item {
         Image {
             objectName: "watchBody"
             anchors.fill: parent
-            source: "ExitWatchBody.svg"
+            source: watch.nightMode ? "ExitWatchBodyNight.svg" : "ExitWatchBody.svg"
         }
         Rectangle {
             x: 53; y: 8 + watch.crownPress; width: 14; height: 11; radius: 3
-            border.color: "#46293b"
+            border.color: (watch.nightMode ? "#4b3b58" : "#46293b")
             border.width: 1.4
-            color: watch.flash > .3 ? "#fff0c7" : "#edb980"
+            color: watch.flash > .3 ? (watch.nightMode ? "#c9b8cf" : "#fff0c7") : (watch.nightMode ? "#a88fa7" : "#edb980")
             Repeater {
                 model: 4
-                Rectangle { required property int index; x: 2.4 + index * 2.7; y: 1.5; width: 1.2; height: 7; radius: .55; color: "#ad775a" }
+                Rectangle { required property int index; x: 2.4 + index * 2.7; y: 1.5; width: 1.2; height: 7; radius: .55; color: (watch.nightMode ? "#735e78" : "#ad775a") }
             }
         }
         Item {
             x: 25; y: 33; width: 70; height: 70
             Item {
                 anchors.fill: parent; rotation: -55
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 19; width: 2.25; height: 19; radius: 1.1; color: "#5b2542" }
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 20; width: 5.8; height: 5.8; radius: 1; rotation: 45; color: "#5b2542" }
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 19; width: 2.25; height: 19; radius: 1.1; color: (watch.nightMode ? "#4e3b62" : "#5b2542") }
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 20; width: 5.8; height: 5.8; radius: 1; rotation: 45; color: (watch.nightMode ? "#4e3b62" : "#5b2542") }
             }
             Item {
                 anchors.fill: parent; rotation: 59
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 11; width: 1.8; height: 28; radius: .9; color: "#5b2542" }
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 14; width: 4.3; height: 4.3; radius: .7; rotation: 45; color: "#5b2542" }
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 11; width: 1.8; height: 28; radius: .9; color: (watch.nightMode ? "#4e3b62" : "#5b2542") }
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 14; width: 4.3; height: 4.3; radius: .7; rotation: 45; color: (watch.nightMode ? "#4e3b62" : "#5b2542") }
             }
             Item {
                 anchors.fill: parent
                 rotation: watch.beat * 6 + watch.sweep
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 6; width: 1.55; height: 36; radius: .7; color: "#c72658" }
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 6; width: 1.55; height: 36; radius: .7; color: (watch.nightMode ? "#875171" : "#c72658") }
             }
             Rectangle {
                 anchors.centerIn: parent; width: 6; height: 6; radius: 3
-                color: "#edb980"; border.color: "#46293b"
+                color: (watch.nightMode ? "#a88fa7" : "#edb980"); border.color: (watch.nightMode ? "#4b3b58" : "#46293b")
             }
         }
-        Image { anchors.fill: parent; source: "ExitWatchGlass.svg" }
+        Image { anchors.fill: parent; source: watch.nightMode ? "ExitWatchGlassNight.svg" : "ExitWatchGlass.svg" }
         Rectangle {
             x: 19; y: 27; width: 82; height: 82; radius: 41
-            color: "transparent"; border.color: "#fff3b1"; border.width: 2
+            color: "transparent"; border.color: (watch.nightMode ? "#c0adca" : "#fff3b1"); border.width: 2
             opacity: watch.flash * .75
         }
     }

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "NightPalette.js" as Night
 
 Popup {
     id: picker
@@ -20,7 +21,7 @@ Popup {
     readonly property bool overflows: matching.length * rowHeight > list.height + .5
     property bool pointerAnchored: false
     property bool above: false
-    function title(value) { return value || "Без папки" }
+    function title(value) { return value || qsTr("Без папки") }
     function showList(scenePress) {
         search.text = ""
         pointerAnchored = scenePress !== null && scenePress !== undefined
@@ -128,10 +129,10 @@ Popup {
             x: 3
             width: parent.width - 6
             height: 22
-            text: "Переместить в папку"
+            text: qsTr("Переместить в папку")
             font.bold: true
             font.pixelSize: 14
-            color: "#fff2e4"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#fff2e4", "ink")
         }
         TextField {
             id: search
@@ -140,18 +141,18 @@ Popup {
             width: parent.width
             height: 35
             font.pixelSize: 13
-            color: "#fff0e8"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#fff0e8", "ink")
             selectByMouse: true
             leftPadding: 34
             rightPadding: 11
-            selectionColor: "#ab3a5b"
-            selectedTextColor: "#fff8ef"
-            placeholderText: "Поиск по названию"
-            placeholderTextColor: "#e1b9ca"
+            selectionColor: Night.color((typeof win !== "undefined" && win.night === true), "#ab3a5b", "accent")
+            selectedTextColor: Night.color((typeof win !== "undefined" && win.night === true), "#fff8ef", "ink")
+            placeholderText: qsTr("Поиск по названию")
+            placeholderTextColor: Night.color((typeof win !== "undefined" && win.night === true), "#e1b9ca", "ink")
             Accessible.name: placeholderText
             background: Rectangle {
-                color: search.activeFocus ? "#654059" : "#57364f"
-                border.color: search.activeFocus ? "#e4abae" : "#9c718d"
+                color: search.activeFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#654059", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#57364f", "surface")
+                border.color: search.activeFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#e4abae", "edge") : Night.color((typeof win !== "undefined" && win.night === true), "#9c718d", "edge")
                 radius: 8
             }
             Keys.onDownPressed: list.incrementCurrentIndex()
@@ -174,7 +175,7 @@ Popup {
             y: search.y + search.height + 7
             width: parent.width - 2
             height: 1
-            color: "#ad7b96"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#ad7b96", "surface")
         }
         ListView {
             id: list
@@ -198,11 +199,11 @@ Popup {
                 contentItem: Rectangle {
                     implicitWidth: 4
                     radius: 2
-                    color: parent.pressed ? "#f2ccd4" : "#c08ba6"
+                    color: parent.pressed ? Night.color((typeof win !== "undefined" && win.night === true), "#f2ccd4", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#c08ba6", "surface")
                 }
                 background: Rectangle {
                     radius: 3
-                    color: "#5c3854"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#5c3854", "surface")
                 }
             }
             delegate: AbstractButton {
@@ -214,14 +215,14 @@ Popup {
                 height: picker.rowHeight
                 text: picker.title(modelData)
                 readonly property bool current: modelData === picker.currentFolder
-                Accessible.name: text + (current ? ", текущая папка" : "")
+                Accessible.name: text + (current ? qsTr(", текущая папка") : "")
                 hoverEnabled: true
                 Keys.onReturnPressed: picker.choose(index)
                 onClicked: picker.choose(index)
                 background: Rectangle {
                     radius: 5
-                    color: row.hovered || row.visualFocus ? "#7a4866" :
-                           row.ListView.isCurrentItem ? "#66405d" : "transparent"
+                    color: row.hovered || row.visualFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#7a4866", "surface") :
+                           row.ListView.isCurrentItem ? Night.color((typeof win !== "undefined" && win.night === true), "#66405d", "surface") : "transparent"
                 }
                 contentItem: Item {
                     Rectangle {
@@ -231,7 +232,7 @@ Popup {
                         y: parent.height - 1
                         width: parent.width - 14
                         height: 1
-                        color: "#4ec698b3"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#4ec698b3", "surface")
                     }
                     Image {
                         x: 8
@@ -246,7 +247,7 @@ Popup {
                         width: parent.width - 58
                         height: parent.height
                         text: row.text
-                        color: "#fff0e8"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#fff0e8", "ink")
                         font.bold: row.current
                         font.pixelSize: 13
                     }
@@ -257,7 +258,7 @@ Popup {
                         visible: row.current
                         text: "✓"
                         font.bold: true
-                        color: "#f7bfc6"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#f7bfc6", "ink")
                     }
                 }
             }
@@ -268,10 +269,10 @@ Popup {
             y: list.y
             height: 32
             width: parent.width
-            text: "Папки не найдены"
+            text: qsTr("Папки не найдены")
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: 13
-            color: "#ecc8d4"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#ecc8d4", "ink")
         }
     }
 }

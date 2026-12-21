@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "NightPalette.js" as Night
 
 Item {
     id: control
@@ -112,7 +113,7 @@ Item {
         duration: 165
         easing.type: Easing.OutCubic
     }
-    property var names: ["Создать", "Библиотека", "Настройки", "Автор", "Выход"]
+    property var names: [qsTr("Создать"), qsTr("Библиотека"), qsTr("Настройки"), qsTr("Автор"), qsTr("Выход")]
     property var signs: ["+", "♥︎", "⚙︎", "♠︎", "↗︎"]
     property int roll: 0
     signal chosen(int n)
@@ -197,7 +198,7 @@ Item {
             y: 44
             width: 180
             height: 165
-            source: "Cards.svg"
+            source: ((typeof win !== "undefined" && win.night === true) ? "CardsNight.svg" : "Cards.svg")
             rotation: -9 + reach * 4
         }
         Item {
@@ -209,7 +210,7 @@ Item {
             height: 540
             Image {
                 anchors.fill: parent
-                source: "Dial.svg"
+                source: ((typeof win !== "undefined" && win.night === true) ? "DialNight.svg" : "Dial.svg")
                 sourceSize.width: 600
                 rotation: -(phase - 1) * 25 + reach * 6 + control.arrivalAngle
             }
@@ -230,22 +231,22 @@ Item {
                 width: 80
                 height: 80
                 radius: 40
-                color: "#801835"
-                border.color: "#f6ce90"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#801835", "surface")
+                border.color: Night.color((typeof win !== "undefined" && win.night === true), "#f6ce90", "edge")
                 border.width: 3
                 Rectangle {
                     anchors.centerIn: parent
                     width: 68
                     height: 68
                     radius: 34
-                    color: "#401d2f"
-                    border.color: "#efa99e"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#401d2f", "surface")
+                    border.color: Night.color((typeof win !== "undefined" && win.night === true), "#efa99e", "edge")
                     border.width: 1
                 }
                 Note {
                     anchors.centerIn: parent
                     text: "♛"
-                    color: "#ffe6ac"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#ffe6ac", "ink")
                     font.pixelSize: 40
                     font.family: Qt.platform.os === "windows" ? "Segoe UI Symbol" : "DejaVu Sans"
                 }
@@ -256,7 +257,7 @@ Item {
             y: 514
             width: 345
             height: 213
-            source: "Porcelain.svg"
+            source: (win.night ? "PorcelainMenuNight.svg" : "Porcelain.svg")
             fillMode: Image.PreserveAspectFit
             rotation: 3 - reach * 5
         }
@@ -324,18 +325,18 @@ Item {
                         y: 4
                         width: parent.width
                         height: parent.height
-                        color: "#792037"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#792037", "surface")
                         radius: height / 2
                         opacity: .58
                     }
                     Rectangle {
                         anchors.fill: parent
-                        color: btn.current ? "#382030" : btn.hovered ? "#ffe5dd" : "#fff7e9"
+                        color: btn.current ? Night.color((typeof win !== "undefined" && win.night === true), "#382030", "surface") : btn.hovered ? Night.color((typeof win !== "undefined" && win.night === true), "#ffe5dd", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#fff7e9", "surface")
                         radius: height / 2
                         border.width: 2
-                        border.color: btn.activeFocus && btn.focusReason !== Qt.MouseFocusReason ? "#e9954a" : btn.current ? "#ffe1ab" : "#67233c"
+                        border.color: btn.activeFocus && btn.focusReason !== Qt.MouseFocusReason ? Night.color((typeof win !== "undefined" && win.night === true), "#e9954a", "edge") : btn.current ? Night.color((typeof win !== "undefined" && win.night === true), "#ffe1ab", "edge") : Night.color((typeof win !== "undefined" && win.night === true), "#67233c", "edge")
                         Behavior on color {
-                            enabled: control.animate
+                            enabled: control.animate && !win.themeChanging
                             ColorAnimation {
                                 duration: 160
                             }
@@ -345,7 +346,7 @@ Item {
                             anchors.margins: 5
                             color: "transparent"
                             border.width: 1
-                            border.color: btn.current ? "#dba572" : "#e4ae94"
+                            border.color: btn.current ? Night.color((typeof win !== "undefined" && win.night === true), "#dba572", "edge") : Night.color((typeof win !== "undefined" && win.night === true), "#e4ae94", "edge")
                             radius: height / 2
                         }
                     }
@@ -355,13 +356,13 @@ Item {
                         x: 8
                         anchors.verticalCenter: parent.verticalCenter
                         radius: width / 2
-                        color: btn.current ? "#c91e4b" : "#f6d9cf"
+                        color: btn.current ? Night.color((typeof win !== "undefined" && win.night === true), "#c91e4b", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#f6d9cf", "surface")
                         Note {
                             anchors.centerIn: parent
                             text: control.signs[index]
                             font.family: Qt.platform.os === "windows" ? "Segoe UI Symbol" : "DejaVu Sans"
                             font.pixelSize: btn.current ? 22 : 19
-                            color: btn.current ? "#fff1dc" : "#8b2140"
+                            color: btn.current ? Night.color((typeof win !== "undefined" && win.night === true), "#fff1dc", "ink") : Night.color((typeof win !== "undefined" && win.night === true), "#8b2140", "ink")
                         }
                     }
                     Rectangle {
@@ -371,7 +372,7 @@ Item {
                         anchors.rightMargin: 19
                         anchors.verticalCenter: parent.verticalCenter
                         rotation: 45
-                        color: btn.current ? "#f7c792" : "#c48172"
+                        color: btn.current ? Night.color((typeof win !== "undefined" && win.night === true), "#f7c792", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#c48172", "surface")
                     }
                 }
                 contentItem: Note {
@@ -383,9 +384,9 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     font.pixelSize: 16 + 4 * btn.weight
                     font.bold: true
-                    color: btn.current ? "#fffaf0" : "#461f31"
+                    color: btn.current ? Night.color((typeof win !== "undefined" && win.night === true), "#fffaf0", "ink") : Night.color((typeof win !== "undefined" && win.night === true), "#461f31", "ink")
                     Behavior on color {
-                        enabled: control.animate
+                        enabled: control.animate && !win.themeChanging
                         ColorAnimation {
                             duration: 140
                         }
@@ -409,7 +410,7 @@ Item {
         opacity: Math.max(0, 1 - control.reach * 1.8)
         text: "›"
         activeFocusOnTab: true
-        Accessible.name: "Открыть меню"
+        Accessible.name: qsTr("Открыть меню")
         onActiveFocusChanged: if (activeFocus && focusReason !== Qt.MouseFocusReason)
             control.keyMode = true
         onClicked: {
@@ -420,13 +421,13 @@ Item {
         }
         background: Rectangle {
             radius: width / 2
-            color: "#5b1d37"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#5b1d37", "surface")
             border.width: 2
-            border.color: "#f6ca92"
+            border.color: Night.color((typeof win !== "undefined" && win.night === true), "#f6ca92", "edge")
         }
         contentItem: Note {
             text: handle.text
-            color: "#fff1dc"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#fff1dc", "ink")
             font.pixelSize: 34
             font.bold: true
             horizontalAlignment: Text.AlignHCenter

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="242" height="151" viewBox="0 0 242 151"><g stroke-linejoin="round" stroke-linecap="round">
+<g stroke="#907c9d" stroke-width="1.4" fill="none">
+<path d="M17 111h45m113 0h50M33 117h18m144 0h16M42 43q2 12 11 12-9 1-11 13-1-12-10-13 9 0 10-12M206 65q1 8 8 8-7 1-8 8-1-7-8-8 7 0 8-8"/>
+<path d="M76 94L65 29l66-15 18 80Z" fill="#6a5a7c"/>
+<path d="M81 90L71 33l55-12 15 70Z" fill="#8b809f"/>
+</g>
+<g transform="rotate(13 143 64)">
+<rect x="112" y="10" width="65" height="99" rx="5" stroke="#57435f" stroke-width="2" fill="#a89bb8"/>
+<path d="M124 17l6 9-6 9-6-9Z" fill="#9e6185"/>
+<path d="M144 75C105 39 137 35 144 50C153 36 184 40 144 75" fill="#9e6185"/>
+</g>
+<g stroke="#40354f" stroke-width="2">
+<path d="M58 115V59Q58 55 63 55H93L104 65H179Q185 65 185 71V118Z" fill="#6c4a6f"/>
+<path d="M56 112L52 82Q51 77 57 77H186Q192 77 191 82L184 122Q183 126 177 126H65Q59 126 58 120Z" fill="#796d90"/>
+</g><path d="M62 84h120l-5 35H68Z" stroke="#b09ab3" fill="none"/>
+<path d="M106 96h26q-1 14-13 14t-13-14M132 97q10-3 7 4-2 4-10 4M103 112h33" stroke="#d5bad5" stroke-width="2" fill="none"/>
+<path d="M119 106Q108 95 119 100Q130 95 119 106" fill="#be85a4"/>
+<path d="M121 133l5 6-5 6-5-6Z" fill="#a38baa"/><path d="M75 139h34m25 0h34" stroke="#a38baa"/></g></svg>

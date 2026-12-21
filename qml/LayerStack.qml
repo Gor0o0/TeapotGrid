@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "NightPalette.js" as Night
 
 Rectangle {
     id: stack
@@ -17,11 +18,11 @@ Rectangle {
     property real pointerY: 0
     signal choose(int index, bool extend)
     signal eye(int index)
-    signal context(int index, Item item)
+    signal context(int index, Item item, point at)
     signal rearrange(int from, int to)
 
-    color: "#fffaf5"
-    border.color: "#e5c4c6"
+    color: Night.color((typeof win !== "undefined" && win.night === true), "#fffaf5", "surface")
+    border.color: Night.color((typeof win !== "undefined" && win.night === true), "#e5c4c6", "edge")
     radius: 7
     implicitHeight: maxRows*rowHeight+8
 
@@ -93,20 +94,20 @@ Rectangle {
             readonly property var record: stack.layers[layerIndex] || ({})
             readonly property bool picked: stack.selected===layerIndex
             readonly property bool grouped: stack.marked.includes(layerIndex)
-            readonly property string title: (String(record.text||"").trim().split("\n")[0] || "Пустой слой")
+            readonly property string title: (String(record.text||"").trim().split("\n")[0] || qsTr("Пустой слой"))
             width: rail.width-(stack.keepScrollChannel || rail.contentHeight>rail.height ? 8 : 0)
             height: stack.rowHeight
             Rectangle {
                 anchors.fill: parent; anchors.bottomMargin: 2; radius: 4
-                color: row.picked ? "#f5dce2" : row.grouped ? "#fae9e9" :
-                       label.hovered || labelMouse.containsMouse ? "#fbefea" : "transparent"
+                color: row.picked ? Night.color((typeof win !== "undefined" && win.night === true), "#f5dce2", "surface") : row.grouped ? Night.color((typeof win !== "undefined" && win.night === true), "#fae9e9", "surface") :
+                       label.hovered || labelMouse.containsMouse ? Night.color((typeof win !== "undefined" && win.night === true), "#fbefea", "surface") : "transparent"
                 opacity: stack.fromRow===row.index ? .55 : 1
-                border.color: label.visualFocus ? "#b04967" : "transparent"
+                border.color: label.visualFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#b04967", "edge") : "transparent"
             }
             Rectangle {
                 visible: row.grouped
                 x: 1; width: 2; height: parent.height-9; y: 3
-                radius: 1; color: row.picked ? "#a01a48" : "#c07a90"
+                radius: 1; color: row.picked ? Night.color((typeof win !== "undefined" && win.night === true), "#a01a48", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#c07a90", "surface")
             }
             Item {
                 id: handle
@@ -115,7 +116,7 @@ Rectangle {
                 opacity: stack.layers.length>1 ? 1 : .27
                 Grid {
                     anchors.centerIn: parent; columns: 2; spacing: 2
-                    Repeater { model: 6; Rectangle { width: 2; height: 2; radius: 1; color: "#855267" } }
+                    Repeater { model: 6; Rectangle { width: 2; height: 2; radius: 1; color: Night.color((typeof win !== "undefined" && win.night === true), "#855267", "surface") } }
                 }
                 MouseArea {
                     id: gripEvent
@@ -142,24 +143,26 @@ Rectangle {
                     }
                     onCanceled: stack.stop(false)
                     ToolTip.visible: containsMouse && !pressed
-                    ToolTip.delay: 600; ToolTip.text: "Потяните, чтобы поменять порядок"
+                    ToolTip.delay: 600; ToolTip.text: qsTr("Потяните, чтобы поменять порядок")
                 }
             }
             ItemDelegate {
                 id: label
                 x: handle.x+handle.width
                 objectName: stack.rowPrefix+"layerRow"+row.layerIndex
+                activeFocusOnTab: true
+                focusPolicy: Qt.StrongFocus
                 width: Math.max(0,eyeButton.x-x)
                 height: row.height-2
                 text: row.title
-                Accessible.name: row.title+(row.record.hidden ? ", скрыт" : "")
+                Accessible.name: row.title+(row.record.hidden ? qsTr(", скрыт") : "")
                 padding: 1
                 background: Item {}
                 contentItem: Text {
                     text: row.title; textFormat: Text.PlainText
                     font.pixelSize: stack.tight ? 11 : 12
                     font.weight: row.picked ? Font.DemiBold : Font.Normal
-                    color: row.record.hidden ? "#866e78" : "#472337"
+                    color: row.record.hidden ? Night.color((typeof win !== "undefined" && win.night === true), "#866e78", "ink") : Night.color((typeof win !== "undefined" && win.night === true), "#472337", "ink")
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
                 }
@@ -186,7 +189,7 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: m => {
                         label.forceActiveFocus(Qt.MouseFocusReason)
-                        if (m.button===Qt.RightButton) stack.context(row.layerIndex,label)
+                        if (m.button===Qt.RightButton) stack.context(row.layerIndex,label,Qt.point(m.x,m.y))
                         else stack.choose(row.layerIndex, !!(m.modifiers & Qt.ShiftModifier))
                     }
                 }
@@ -197,22 +200,41 @@ Rectangle {
             Button {
                 id: eyeButton
                 objectName: stack.rowPrefix+"layerEye"+row.layerIndex
-                x: row.width-width-3
-                width: stack.tight ? 25 : 30; height: row.height-2
+                x: rowMenu.x - width
+                width: stack.tight ? 23 : 29; height: row.height-2
                 padding: 0; hoverEnabled: true
-                Accessible.name: (row.record.hidden ? "Показать: " : "Скрыть: ")+row.title
+                Accessible.name: (row.record.hidden ? qsTr("Показать: ") : qsTr("Скрыть: "))+row.title
                 onClicked: stack.eye(row.layerIndex)
                 background: Rectangle {
                     anchors.margins: 2; radius: 4
-                    color: eyeButton.down || eyeButton.hovered ? "#ebcbd4" : "transparent"
-                    border.color: eyeButton.visualFocus ? "#a53b5d" : "transparent"
+                    color: eyeButton.down || eyeButton.hovered ? Night.color((typeof win !== "undefined" && win.night === true), "#ebcbd4", "surface") : "transparent"
+                    border.color: eyeButton.visualFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#a53b5d", "edge") : "transparent"
                 }
                 contentItem: Image {
-                    source: row.record.hidden ? "layer-eye-off.svg" : "layer-eye.svg"
+                    source: row.record.hidden ? ((typeof win !== "undefined" && win.night === true) ? "layer-eye-offNight.svg" : "layer-eye-off.svg") : ((typeof win !== "undefined" && win.night === true) ? "layer-eyeNight.svg" : "layer-eye.svg")
                     fillMode: Image.Pad; sourceSize.width: 15; sourceSize.height: 15
                     opacity: row.record.hidden ? .63 : .91
                 }
                 ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: Accessible.name
+            }
+            StudioButton {
+                id: rowMenu
+                objectName: stack.rowPrefix+"layerMenu"+row.layerIndex
+                kind: StudioButton.Minor
+                x: row.width-width-2
+                width: stack.tight ? 20 : 24; height: row.height-2
+                text: "⋯"
+                Accessible.name: qsTr("Действия слоя: ") + row.title
+                ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: Accessible.name
+                HoverHandler { id: rowMenuPointer }
+                onClicked: stack.context(row.layerIndex, rowMenu, rowMenuPointer.hovered
+                                         ? rowMenuPointer.point.position : Qt.point(width/2,height/2))
+                background: Rectangle {
+                    anchors.margins: 2; radius: 4
+                    color: rowMenu.hovered || rowMenu.down ? win.skin("#ebcbd4", "surface") : "transparent"
+                    border.width: rowMenu.visualFocus ? 1 : 0
+                    border.color: win.skin("#a53b5d", "edge")
+                }
             }
         }
     }
@@ -223,6 +245,6 @@ Rectangle {
         x: rail.x+2; width: rail.width-10; height: 2; radius: 1
         y: rail.y+Math.max(0,Math.min(rail.height-2,
            (stack.toRow+(stack.toRow>stack.fromRow ? 1 : 0))*stack.rowHeight-rail.contentY-1))
-        color: "#b32050"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#b32050", "surface")
     }
 }

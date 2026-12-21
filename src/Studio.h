@@ -47,6 +47,8 @@ class Studio : public QObject {
     Q_INVOKABLE void reorderSlide(int from, int to);
     Q_INVOKABLE void reorderLayer(int from, int to);
     Q_INVOKABLE void toggleLayerAt(int index);
+    Q_INVOKABLE void setAllLayersHidden(bool hidden);
+    Q_INVOKABLE void selectVisibleLayers();
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void folder(QString oldName, QString name);
     Q_INVOKABLE void metadata(QString id, QString field, QVariant value);

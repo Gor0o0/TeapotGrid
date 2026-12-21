@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtCore as Core
+import "NightPalette.js" as Night
 
 FocusScope {
     id: root
@@ -50,20 +50,20 @@ FocusScope {
         property string original: ""
         anchors.centerIn: parent
         modal: true
-        title: original ? "Изменить папку" : "Создать папку"
+        title: original ? qsTr("Изменить папку") : qsTr("Создать папку")
         Column {
             spacing: 12
             TextField {
                 id: folderName
                 objectName: "folderName"
                 width: 285
-                placeholderText: "Название папки"
+                placeholderText: qsTr("Название папки")
                 maximumLength: 50
             }
             Tag {
                 hot: true
                 objectName: "saveFolder"
-                text: "Сохранить"
+                text: qsTr("Сохранить")
                 enabled: folderName.text.trim().length > 0
                 onClicked: {
                     studio.folder(folderBox.original, folderName.text);
@@ -74,7 +74,7 @@ FocusScope {
             Tag {
                 visible: !!folderBox.original
                 objectName: "deleteFolder"
-                text: "Удалить папку, оставить проекты"
+                text: qsTr("Удалить папку, оставить проекты")
                 onClicked: {
                     studio.folder(folderBox.original, "");
                     filter = "*";
@@ -104,13 +104,13 @@ FocusScope {
             if (action === 1) {
                 close();
             } else if (action === 2 && !win.close()) {
-                closeFeedback.text = studio.busy !== "" ? "Подождите окончания текущей операции." : "Не удалось сохранить изменения. TeapotGrid остаётся открытым.";
+                closeFeedback.text = studio.busy !== "" ? qsTr("Подождите окончания текущей операции.") : qsTr("Не удалось сохранить изменения. TeapotGrid остаётся открытым.");
             }
             pendingAction = 0;
         }
-        readonly property var phrases: ["На сегодня всё?", "Закончим чаепитие?",
-                                        "Сделаем паузу?", "Оставим чайник остывать?",
-                                        "Оставим чашки на столе?", "Заглянем позже?"]
+        readonly property var phrases: [qsTr("На сегодня всё?"), qsTr("Закончим чаепитие?"),
+                                        qsTr("Сделаем паузу?"), qsTr("Оставим чайник остывать?"),
+                                        qsTr("Оставим чашки на столе?"), qsTr("Заглянем позже?")]
         property var remaining: []
         property string phrase: ""
         function nextPhrase() {
@@ -137,20 +137,21 @@ FocusScope {
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: prefs.motion ? 140 : 0 }
             NumberAnimation { property: "scale"; from: .97; to: 1; duration: prefs.motion ? 170 : 0; easing.type: Easing.OutCubic }
         }
-        Overlay.modal: Rectangle { color: "#57412738" }
+        Overlay.modal: Rectangle { color: Night.color((typeof win !== "undefined" && win.night === true), "#57412738", "surface") }
         background: Rectangle {
-            color: "#fff8ef"
-            border.color: "#b46f77"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#fff8ef", "surface")
+            border.color: Night.color((typeof win !== "undefined" && win.night === true), "#b46f77", "edge")
             radius: 11
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 5
                 color: "transparent"
-                border.color: "#e5ba95"
+                border.color: Night.color((typeof win !== "undefined" && win.night === true), "#e5ba95", "edge")
                 radius: 7
             }
         }
         ExitWatch {
+            nightMode: win.night
             id: pocketWatch
             objectName: "exitWatch"
             parent: exitConfirm.background
@@ -170,7 +171,7 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 text: "◆"
-                color: "#ad3d58"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#ad3d58", "ink")
                 font.pixelSize: 13
                 Accessible.ignored: true
             }
@@ -189,8 +190,8 @@ FocusScope {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: "Сохранённые проекты останутся в библиотеке."
-                color: "#754659"
+                text: qsTr("Сохранённые проекты останутся в библиотеке.")
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#754659", "ink")
             }
             Note {
                 id: closeFeedback
@@ -207,7 +208,7 @@ FocusScope {
                 Tag {
                     id: stay
                     objectName: "stayInApp"
-                    text: "Остаться"
+                    text: qsTr("Остаться")
                     Layout.minimumWidth: 105
                     enabled: exitConfirm.pendingAction === 0
                     opacity: 1
@@ -215,7 +216,7 @@ FocusScope {
                 }
                 Tag {
                     objectName: "confirmPage"
-                    text: "Выйти"
+                    text: qsTr("Выйти")
                     hot: true
                     Layout.minimumWidth: 105
                     enabled: exitConfirm.pendingAction === 0
@@ -225,13 +226,7 @@ FocusScope {
             }
         }
     }
-    Core.Settings {
-        id: prefs
-        location: Core.StandardPaths.writableLocation(Core.StandardPaths.AppConfigLocation) + "/menu.ini"
-        category: "Home"
-        property bool motion: true
-        property bool dense: false
-    }
+    readonly property var prefs: win.menuPreferences
     Connections {
         target: win
         function onActiveFocusItemChanged() {
@@ -251,7 +246,7 @@ FocusScope {
     }
     Component.onCompleted: forceActiveFocus()
     Keys.onPressed: e => {
-        if (folderBox.visible || importer.visible || exitConfirm.visible)
+        if (win.projectTransitionActive || folderBox.visible || importer.visible || exitConfirm.visible)
             return;
         if (e.key === Qt.Key_Escape && currentDrawer) {
             dismissActions(true)
@@ -306,10 +301,23 @@ FocusScope {
         }
     }
     function slidesText(n) {
+        if (win.uiLanguage === "en") return n + " " + (n === 1 ? "slide" : "slides");
         let k = n % 100;
-        return n + " " + (k >= 11 && k <= 14 ? "слайдов" : n % 10 === 1 ? "слайд" : n % 10 >= 2 && n % 10 <= 4 ? "слайда" : "слайдов");
+        return n + " " + (k >= 11 && k <= 14 ? qsTr("слайдов") : n % 10 === 1 ? qsTr("слайд") : n % 10 >= 2 && n % 10 <= 4 ? qsTr("слайда") : qsTr("слайдов"));
     }
 
+    function restoreProjectCard(previous) {
+        if (!previous) return null
+        done = !!previous.done
+        filter = previous.folder || "*"
+        cards.forceLayout()
+        const index = projects.findIndex(project => project.id === previous.id)
+        if (index < 0) return null
+        cards.positionViewAtIndex(index, GridView.Contain)
+        cards.forceLayout()
+        const tile = cards.itemAtIndex(index)
+        return tile ? tile.transitionCard : null
+    }
     function setStatus(value) {
         if (done !== value) {
             done = value;
@@ -331,15 +339,15 @@ FocusScope {
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: "#ffe4e4"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#ffe4e4", "surface")
             }
             GradientStop {
                 position: .54
-                color: "#fff0e8"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#fff0e8", "surface")
             }
             GradientStop {
                 position: 1
-                color: "#ffd9d8"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#ffd9d8", "surface")
             }
         }
     }
@@ -351,13 +359,13 @@ FocusScope {
         width: root.railWidth
         height: parent.height - 60
         gradient: Gradient {
-            GradientStop { position: 0; color: "#fff2e4" }
-            GradientStop { position: .52; color: "#f7e6df" }
-            GradientStop { position: 1; color: "#ead3dc" }
+            GradientStop { position: 0; color: Night.color((typeof win !== "undefined" && win.night === true), "#fff2e4", "surface") }
+            GradientStop { position: .52; color: Night.color((typeof win !== "undefined" && win.night === true), "#f7e6df", "surface") }
+            GradientStop { position: 1; color: Night.color((typeof win !== "undefined" && win.night === true), "#ead3dc", "surface") }
         }
         Image {
             anchors.fill: parent
-            source: "RailPattern.svg"
+            source: ((typeof win !== "undefined" && win.night === true) ? "RailPatternNight.svg" : "RailPattern.svg")
             fillMode: Image.Tile
             opacity: .84
         }
@@ -367,7 +375,7 @@ FocusScope {
             anchors.bottom: parent.bottom
             anchors.margins: 6
             width: 1
-            color: "#b78383"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#b78383", "surface")
             opacity: .52
         }
     }
@@ -376,7 +384,7 @@ FocusScope {
         Image {
             width: root.width
             height: 35
-            source: "Lace.svg"
+            source: ((typeof win !== "undefined" && win.night === true) ? "LaceNight.svg" : "Lace.svg")
             fillMode: Image.TileHorizontally
             y: index ? root.height - height : 0
             rotation: index ? 180 : 0
@@ -388,7 +396,7 @@ FocusScope {
         rotation: 45
         x: -74
         y: -83
-        color: "#392332"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#392332", "surface")
     }
     Rectangle {
         width: 202
@@ -396,10 +404,10 @@ FocusScope {
         rotation: 45
         x: parent.width - 109
         y: parent.height - 111
-        color: "#392332"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#392332", "surface")
     }
     Image {
-        source: "Cards.svg"
+        source: ((typeof win !== "undefined" && win.night === true) ? "CardsNight.svg" : "Cards.svg")
         width: 144
         height: 132
         rotation: 22
@@ -418,16 +426,16 @@ FocusScope {
         opacity: .97 * wheel.reach
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: "#bc8d274f" }
-            GradientStop { position: .27; color: "#9bb94371" }
-            GradientStop { position: .57; color: "#65bc547d" }
-            GradientStop { position: .83; color: "#2bb45c84" }
-            GradientStop { position: 1; color: "#00b45c84" }
+            GradientStop { position: 0; color: Night.color((typeof win !== "undefined" && win.night === true), "#bc8d274f", "surface") }
+            GradientStop { position: .27; color: Night.color((typeof win !== "undefined" && win.night === true), "#9bb94371", "surface") }
+            GradientStop { position: .57; color: Night.color((typeof win !== "undefined" && win.night === true), "#65bc547d", "surface") }
+            GradientStop { position: .83; color: Night.color((typeof win !== "undefined" && win.night === true), "#2bb45c84", "surface") }
+            GradientStop { position: 1; color: Night.color((typeof win !== "undefined" && win.night === true), "#00b45c84", "surface") }
         }
         Image {
             objectName: "wheelWallFiligree"
             anchors.fill: parent
-            source: "WallFiligree.svg"
+            source: ((typeof win !== "undefined" && win.night === true) ? "WallFiligreeNight.svg" : "WallFiligree.svg")
             sourceSize: Qt.size(460, 768)
             fillMode: Image.Stretch
         }
@@ -519,7 +527,7 @@ FocusScope {
         Note {
             text: "♠   ♥   ♦   ♣"
             font.family: Qt.platform.os === "windows" ? "Segoe UI Symbol" : "DejaVu Sans"
-            color: "#aa2145"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#aa2145", "ink")
             font.pixelSize: 13
             anchors.horizontalCenter: parent.horizontalCenter
         }
@@ -540,18 +548,18 @@ FocusScope {
         y: 35
         width: parent.width - x - 35
         height: parent.height - 70
-        color: "#fff9f1"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#fff9f1", "surface")
         radius: 15
-        border.color: "#a96c68"
+        border.color: Night.color((typeof win !== "undefined" && win.night === true), "#a96c68", "edge")
         border.width: 1
         Image {
             objectName: "authorHall"
             anchors.fill: parent
             anchors.margins: 7
             visible: root.shown === 3
-            source: visible ? "AuthorHall.svg" : ""
+            source: visible ? ((typeof win !== "undefined" && win.night === true) ? "AuthorHallNight.svg" : "AuthorHall.svg") : ""
             fillMode: Image.Stretch
-            opacity: .31
+            opacity: win.night ? .48 : .31
         }
         SettingsHall {
             objectName: "settingsHall"
@@ -566,7 +574,7 @@ FocusScope {
             anchors.margins: 6
             radius: 10
             color: "transparent"
-            border.color: "#e2bd94"
+            border.color: Night.color((typeof win !== "undefined" && win.night === true), "#e2bd94", "edge")
         }
         Repeater {
             model: 4
@@ -582,21 +590,21 @@ FocusScope {
                     width: 7
                     height: 7
                     rotation: 45
-                    color: "#b75b62"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#b75b62", "surface")
                 }
                 Rectangle {
                     x: 16
                     y: 6
                     width: 36
                     height: 1
-                    color: "#c89a68"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#c89a68", "surface")
                 }
                 Rectangle {
                     x: 6
                     y: 16
                     width: 1
                     height: 36
-                    color: "#c89a68"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#c89a68", "surface")
                 }
             }
         }
@@ -617,27 +625,27 @@ FocusScope {
                     Layout.fillWidth: true
                     spacing: 12
                     Note {
-                        text: "Библиотека"
+                        text: qsTr("Библиотека")
                         font.family: serif
                         font.bold: true
                         font.pixelSize: sheet.width < 720 ? 26 : 31
-                        color: "#581e33"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#581e33", "ink")
                     }
                     Rectangle {
                         Layout.fillWidth: true
                         height: 1
-                        color: "#e0b994"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#e0b994", "surface")
                     }
                     Rectangle {
                         width: 7
                         height: 7
                         rotation: 45
-                        color: "#bc7757"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#bc7757", "surface")
                     }
                     Tag {
                         objectName: "createTop"
                         hot: true
-                        text: "＋  Новый проект"
+                        text: qsTr("＋  Новый проект")
                         width: 158
                         height: 39
                         onClicked: win.beginImport()
@@ -647,7 +655,7 @@ FocusScope {
                     Layout.fillWidth: true
                     spacing: 8
                     Repeater {
-                        model: ["Черновики", "Завершённые"]
+                        model: [qsTr("Черновики"), qsTr("Завершённые")]
                         AbstractButton {
                             id: status
                             property bool current: (index === 1) === root.done
@@ -658,10 +666,10 @@ FocusScope {
                             hoverEnabled: true
                             background: Rectangle {
                                 radius: 5
-                                color: status.current ? "#392332" : status.hovered ? "#ffe4e4" : "transparent"
+                                color: status.current ? Night.color((typeof win !== "undefined" && win.night === true), "#392332", "surface") : status.hovered ? Night.color((typeof win !== "undefined" && win.night === true), "#ffe4e4", "surface") : "transparent"
                                 border.color: status.visualFocus ? berry : "transparent"
                                 Behavior on color {
-                                    enabled: prefs.motion
+                                    enabled: prefs.motion && !win.themeChanging
                                     ColorAnimation {
                                         duration: 150
                                     }
@@ -673,7 +681,7 @@ FocusScope {
                                 font.bold: true
                                 font.pixelSize: 13
                                 horizontalAlignment: Text.AlignHCenter
-                                color: status.current ? "#fff6e9" : "#764359"
+                                color: status.current ? Night.color((typeof win !== "undefined" && win.night === true), "#fff6e9", "ink") : Night.color((typeof win !== "undefined" && win.night === true), "#764359", "ink")
                             }
                             onClicked: root.setStatus(index === 1)
                         }
@@ -685,13 +693,13 @@ FocusScope {
                         visible: sheet.width > 650
                         width: 17
                         height: 17
-                        source: "sort.svg"
+                        source: ((typeof win !== "undefined" && win.night === true) ? "sortNight.svg" : "sort.svg")
                     }
                     Note {
                         visible: sheet.width > 650
-                        text: "Сначала недавние"
+                        text: qsTr("Сначала недавние")
                         font.pixelSize: 12
-                        color: "#845864"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#845864", "ink")
                     }
                 }
                 RowLayout {
@@ -704,7 +712,7 @@ FocusScope {
                         clip: true
                         orientation: ListView.Horizontal
                         spacing: 7
-                        model: ["Все папки", "Без папки"].concat(studio.folders)
+                        model: [qsTr("Все папки"), qsTr("Без папки")].concat(studio.folders)
                         ScrollBar.horizontal: ScrollBar {}
                         delegate: Rectangle {
                             id: chip
@@ -713,10 +721,10 @@ FocusScope {
                             width: Math.min(170, folderText.implicitWidth + (index > 1 ? 46 : 24))
                             height: 33
                             radius: 6
-                            border.color: current ? "#c84361" : "#e5cabc"
-                            color: current ? "#ffe5e3" : selectFolder.hovered ? "#ffede5" : "#fffdf8"
+                            border.color: current ? Night.color((typeof win !== "undefined" && win.night === true), "#c84361", "edge") : Night.color((typeof win !== "undefined" && win.night === true), "#e5cabc", "edge")
+                            color: current ? Night.color((typeof win !== "undefined" && win.night === true), "#ffe5e3", "surface") : selectFolder.hovered ? Night.color((typeof win !== "undefined" && win.night === true), "#ffede5", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#fffdf8", "surface")
                             Behavior on color {
-                                enabled: prefs.motion
+                                enabled: prefs.motion && !win.themeChanging
                                 ColorAnimation {
                                     duration: 140
                                 }
@@ -731,7 +739,7 @@ FocusScope {
                                 contentItem: Note {
                                     id: folderText
                                     text: modelData
-                                    color: chip.current ? "#9c173e" : "#693e49"
+                                    color: chip.current ? Night.color((typeof win !== "undefined" && win.night === true), "#9c173e", "ink") : Night.color((typeof win !== "undefined" && win.night === true), "#693e49", "ink")
                                     font.pixelSize: 13
                                     font.bold: chip.current
                                     leftPadding: 11
@@ -764,7 +772,7 @@ FocusScope {
                     }
                     Tag {
                         objectName: "addFolder"
-                        text: "＋ Папка"
+                        text: qsTr("＋ Папка")
                         height: 33
                         onClicked: root.editFolder("")
                     }
@@ -800,6 +808,7 @@ FocusScope {
                         ScrollBar.vertical: ScrollBar {}
                         delegate: Item {
                             id: tile
+                            property alias transitionCard: paper
                             width: cards.cellWidth - cards.gap
                             height: cards.cellHeight - cards.gap
                             property bool over: tap.hovered || more.hovered || footerHover.hovered || tap.visualFocus
@@ -816,9 +825,9 @@ FocusScope {
                                 anchors.fill: parent
                                 anchors.topMargin: 3 - tile.lift * 2
                                 anchors.bottomMargin: tile.lift * 2
-                                color: "#fffdf9"
+                                color: Night.color((typeof win !== "undefined" && win.night === true), "#fffdf9", "surface")
                                 radius: 7
-                                border.color: tile.over ? "#bc3157" : "#dbbcac"
+                                border.color: tile.over ? Night.color((typeof win !== "undefined" && win.night === true), "#bc3157", "edge") : Night.color((typeof win !== "undefined" && win.night === true), "#dbbcac", "edge")
                                 Item {
                                     x: 7
                                     y: 7
@@ -827,7 +836,7 @@ FocusScope {
                                     clip: true
                                     Rectangle {
                                         anchors.fill: parent
-                                        color: "#f6ded8"
+                                        color: Night.color((typeof win !== "undefined" && win.night === true), "#f6ded8", "surface")
                                     }
                                     Image {
                                         id: cover
@@ -855,7 +864,7 @@ FocusScope {
                                         height: 23
                                         width: Math.min(parent.width - 17, folderLabel.implicitWidth + 18)
                                         visible: !!modelData.folder
-                                        color: "#ed362130"
+                                        color: Night.color((typeof win !== "undefined" && win.night === true), "#ed362130", "surface")
                                         Note {
                                             id: folderLabel
                                             anchors.fill: parent
@@ -863,7 +872,7 @@ FocusScope {
                                             anchors.rightMargin: 6
                                             text: modelData.folder || ""
                                             font.pixelSize: 11
-                                            color: "#fff4df"
+                                            color: Night.color((typeof win !== "undefined" && win.night === true), "#fff4df", "ink")
                                             font.bold: true
                                         }
                                     }
@@ -891,10 +900,10 @@ FocusScope {
                                             width: 34
                                             height: 30
                                             hoverEnabled: true
-                                            text: "Действия с проектом"
+                                            text: qsTr("Действия с проектом")
                                             background: Rectangle {
                                                 radius: 5
-                                                color: more.hovered || more.visualFocus ? "#f8d5d7" : "transparent"
+                                                color: more.hovered || more.visualFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#f8d5d7", "surface") : "transparent"
                                             }
                                             contentItem: Note {
                                                 text: "•••"
@@ -913,7 +922,7 @@ FocusScope {
                                             font.pixelSize: 16
                                             font.bold: true
                                             text: modelData.name
-                                            color: "#382230"
+                                            color: Night.color((typeof win !== "undefined" && win.night === true), "#382230", "ink")
                                         }
                                         Row {
                                             x: 12
@@ -924,13 +933,13 @@ FocusScope {
                                                 width: 15
                                                 height: 15
                                                 y: 4
-                                                source: "stack.svg"
+                                                source: ((typeof win !== "undefined" && win.night === true) ? "stackNight.svg" : "stack.svg")
                                             }
                                             Note {
                                                 text: root.slidesText(modelData.count)
                                                 height: 23
                                                 font.pixelSize: 12
-                                                color: "#805466"
+                                                color: Night.color((typeof win !== "undefined" && win.night === true), "#805466", "ink")
                                             }
                                         }
                                         Note {
@@ -939,9 +948,9 @@ FocusScope {
                                             anchors.rightMargin: 12
                                             y: parent.height - 32
                                             height: 23
-                                            color: "#956676"
+                                            color: Night.color((typeof win !== "undefined" && win.night === true), "#956676", "ink")
                                             font.pixelSize: 12
-                                            text: Qt.formatDate(new Date(Number(modelData.modified)), "dd.MM.yyyy")
+                                            text: Qt.formatDate(new Date(Number(modelData.modified)), win.uiLanguage === "en" ? "yyyy-MM-dd" : "dd.MM.yyyy")
                                         }
                                     }
                                 }
@@ -952,7 +961,7 @@ FocusScope {
                                     objectName: "project" + index
                                     hoverEnabled: true
                                     text: modelData.name
-                                    onClicked: studio.open(modelData.id)
+                                    onClicked: win.openProjectCard(modelData, paper, root.done, root.filter)
                                     HoverHandler {
                                         cursorShape: Qt.PointingHandCursor
                                     }
@@ -1041,7 +1050,7 @@ FocusScope {
                         visible: root.projects.length === 0
                         Image {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            source: "empty.svg"
+                            source: (win.night ? "emptyNight.svg" : "empty.svg")
                             width: 215
                             height: 136
                         }
@@ -1051,17 +1060,17 @@ FocusScope {
                             font.bold: true
                             font.pixelSize: 23
                             color: wine
-                            text: root.done ? "Завершённых проектов пока нет" : root.filter !== "*" ? "В этой папке пока пусто" : "Первая карусель"
+                            text: root.done ? qsTr("Завершённых проектов пока нет") : root.filter !== "*" ? qsTr("В этой папке пока пусто") : qsTr("Первая карусель")
                         }
                         Note {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
-                            color: "#825061"
-                            text: root.done ? "Сменить статус можно в меню ••• на обложке." : root.filter !== "*" ? "Проект можно переместить сюда через меню •••." : "Добавьте свои изображения или ссылку на пост Telegram."
+                            color: Night.color((typeof win !== "undefined" && win.night === true), "#825061", "ink")
+                            text: root.done ? qsTr("Сменить статус можно в меню ••• на обложке.") : root.filter !== "*" ? qsTr("Проект можно переместить сюда через меню •••.") : qsTr("Добавьте свои изображения или ссылку на пост Telegram.")
                         }
                         Tag {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: root.filter !== "*" ? "Все папки" : root.done ? "К черновикам" : "Создать проект"
+                            text: root.filter !== "*" ? qsTr("Все папки") : root.done ? qsTr("К черновикам") : qsTr("Создать проект")
                             hot: true
                             onClicked: root.filter !== "*" ? root.setFolder("*") : root.done ? root.setStatus(false) : win.beginImport()
                         }
@@ -1087,7 +1096,7 @@ FocusScope {
                 spacing: 19
                 Image {
                     sourceSize.width: 400
-                    source: root.shown === 0 ? "empty.svg" : root.shown === 3 ? "Porcelain.svg" : "crest.svg"
+                    source: root.shown === 0 ? (win.night ? "emptyNight.svg" : "empty.svg") : root.shown === 3 ? (win.night ? "PorcelainMenuNight.svg" : "Porcelain.svg") : (win.night ? "crestNight.svg" : "crest.svg")
                     height: root.shown === 3 || root.shown === 0 ? 136 : 74
                     width: 260
                     fillMode: Image.PreserveAspectFit
@@ -1099,35 +1108,35 @@ FocusScope {
                     font.pixelSize: 30
                     font.bold: true
                     color: wine
-                    text: ["Новая карусель", "", "Настройки", "TeapotGrid"][root.shown]
+                    text: [qsTr("Новая карусель"), "", qsTr("Настройки"), "TeapotGrid"][root.shown]
                 }
                 Note {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    color: "#794259"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#794259", "ink")
                     font.pixelSize: 16
-                    text: ["Выберите PNG, JPEG или WebP либо вставьте ссылку на открытый пост Telegram.", "", "Оформление главного меню", "Идея и художественное направление — Goro\nРазработка — Dottie"][root.shown]
+                    text: [qsTr("Выберите PNG, JPEG или WebP либо вставьте ссылку на открытый пост Telegram."), "", qsTr("Оформление главного меню"), qsTr("Идея и художественное направление — Goro\nРазработка — Dottie")][root.shown]
                 }
                 Note {
                     visible: root.shown === 3
                     anchors.horizontalCenter: parent.horizontalCenter
                     font.letterSpacing: 2
-                    color: "#913047"
-                    text: "ВЕРСИЯ   0.10.43"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#913047", "ink")
+                    text: qsTr("ВЕРСИЯ   0.11.0")
                 }
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: 12
                     Tag {
                         objectName: root.shown === 2 ? "" : "backLibrary"
-                        text: "К библиотеке"
+                        text: qsTr("К библиотеке")
                         onClicked: wheel.clickAt(1)
                     }
                     Tag {
                         visible: root.shown === 0
                         hot: true
-                        text: "Выбрать материалы"
+                        text: qsTr("Выбрать материалы")
                         onClicked: win.beginImport()
                     }
                 }

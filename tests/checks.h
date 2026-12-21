@@ -36,7 +36,15 @@ inline QQuickItem *lookup(QQuickItem *it, QString name) {
 #include "author34.h"
 #include "exit35.h"
 #include "watch37.h"
+#include "themesLocales.h"
+#include "floatingCaption.h"
+#include "layerMenus.h"
+#include "projectTransition.h"
 int checks(QQuickWindow *w, Studio &db, bool again) {
+    if(qEnvironmentVariableIsSet("TG_PROJECT_TURN"))return projectTransitionCheck(w,db);
+    if(qEnvironmentVariableIsSet("TG_LAYER_MENUS"))return layerMenusCheck(w,db);
+    if(qEnvironmentVariableIsSet("TG_FLOATING_CAPTION"))return floatingCaptionCheck(w,db);
+    if(qEnvironmentVariableIsSet("TG_THEMES_LOCALES"))return themesLocalesCheck(w,db);
     if(qEnvironmentVariableIsSet("TG_WATCH37"))return watch37Check(w,db);
     if(qEnvironmentVariableIsSet("TG_EXIT35"))return exit35Check(w,db);
     if(qEnvironmentVariableIsSet("TG_AUTHOR34"))return author34Check(w,db);
@@ -291,20 +299,20 @@ int checks(QQuickWindow *w, Studio &db, bool again) {
         db.select(1);
         QTest::qWait(70);
         auto active = [&] { return db.slide()["layers"].toList().value(db.selected).toMap(); };
-        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenuKey");
+        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenu"+QString::number(db.selected));
         click("layerDuplicate");
         if (db.selected != 2 || db.slide()["layers"].toList().size() != 3 ||
             active() != retained)
             return fail("duplicate selects exact copy without touching other layers");
-        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenuKey");
+        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenu"+QString::number(db.selected));
         click("layerBackward");
         if (db.selected != 1)
             return fail("layer moves backwards with selection");
-        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenuKey");
+        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenu"+QString::number(db.selected));
         click("layerBackward");
         if (db.selected != 0 || db.slide()["layers"].toList().at(1).toMap() != textBefore)
             return fail("layer order after crossing distinct text");
-        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenuKey");
+        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenu"+QString::number(db.selected));
         click("layerForward");
         if (db.selected != 1 || db.slide()["layers"].toList().first().toMap() != textBefore)
             return fail("layer moves forwards with selection");
@@ -315,7 +323,7 @@ int checks(QQuickWindow *w, Studio &db, bool again) {
         click("editorUndo");
         if (db.slide() != savedComposition || db.selected != 1)
             return fail("four atomic undo steps restore original order and selection");
-        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenuKey");
+        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenu"+QString::number(db.selected));
         click("layerHide");
         if (!active().value("hidden").toBool() || !db.layerFrame(1).isEmpty())
             return fail("hidden layer stays editable but has no hitbox");
@@ -336,7 +344,7 @@ int checks(QQuickWindow *w, Studio &db, bool again) {
         click("editorRedo");
         if (!active().value("hidden").toBool())
             return fail("redo hides selected layer");
-        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenuKey");
+        if (!lookup(w->contentItem(),"compactLayerCommands")) click("layerMenu"+QString::number(db.selected));
         click("layerHide");
         if (active().value("hidden").toBool() || db.layerFrame(1).isEmpty())
             return fail("show brings back hitbox");

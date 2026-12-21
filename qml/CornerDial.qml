@@ -1,10 +1,11 @@
 import QtQuick
+import "NightPalette.js" as Night
 
 // An enamel wheel with a fixed axle and a gold index on the rotating rim.
 // No pointer handlers, tab stops or independent animation.
 Image {
     id: disc
-    source: "Dial.svg"
+    source: (win.night ? "DialNight.svg" : "Dial.svg")
     sourceSize: Qt.size(196, 196)
     height: width
     smooth: true
@@ -15,16 +16,16 @@ Image {
         width: disc.width * .30
         height: width
         radius: width / 2
-        color: "#451b31"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#451b31", "surface")
         border.width: 1.5
-        border.color: "#f9cf91"
+        border.color: Night.color((typeof win !== "undefined" && win.night === true), "#f9cf91", "edge")
         Rectangle {
             anchors.centerIn: parent
             width: parent.width * .44
             height: width
             radius: width / 2
-            color: "#ffdf9d"
-            border.color: "#af673f"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#ffdf9d", "surface")
+            border.color: Night.color((typeof win !== "undefined" && win.night === true), "#af673f", "edge")
         }
     }
     Rectangle {
@@ -33,8 +34,8 @@ Image {
         width: disc.width * .095
         height: width
         rotation: 45
-        color: "#ffebb1"
-        border.color: "#812e41"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#ffebb1", "surface")
+        border.color: Night.color((typeof win !== "undefined" && win.night === true), "#812e41", "edge")
         border.width: 1
     }
     Rectangle {
@@ -42,6 +43,6 @@ Image {
         y: disc.height * .23
         width: 1.6
         height: disc.height * .12
-        color: "#f7c989"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#f7c989", "surface")
     }
 }

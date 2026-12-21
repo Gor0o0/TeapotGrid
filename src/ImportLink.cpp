@@ -1,3 +1,4 @@
+#include "LocaleText.h"
 #ifdef _WIN32
 #include <winsock2.h>
 #else
@@ -178,7 +179,7 @@ int beforeRequest(void *ctx,char *remote,char *local,int port,int) {
 size_t collect(char *data,size_t size,size_t n,void *ctx) {
     auto &d=*static_cast<Download*>(ctx);
     if(!d.verified || size!=1 || n>size_t(byteLimit-d.body.size())){
-        d.error="Ответ слишком большой или адрес не подтверждён.";
+        d.error=QtUiText("Ответ слишком большой или адрес не подтверждён.");
         return 0;
     }
     d.body.append(data,qsizetype(n));
@@ -190,7 +191,7 @@ void transfer(const QUrl &url,Download &d,long limitMs=12000) {
     if(!ready)return;
     d.pin=resolve(url.host());
     if(d.pin.isNull()){
-        d.error="Не удалось подтвердить публичный IPv4-адрес сайта.";
+        d.error=QtUiText("Не удалось подтвердить публичный IPv4-адрес сайта.");
         return;
     }
     // Keep the DNS name in the URL for Host, SNI and certificate verification.
@@ -219,46 +220,46 @@ void transfer(const QUrl &url,Download &d,long limitMs=12000) {
     char *mime=nullptr;
     if(curl_easy_getinfo(h,CURLINFO_CONTENT_TYPE,&mime)==CURLE_OK && mime)
         d.mime=QString::fromLatin1(mime);
-    if(rc==CURLE_OPERATION_TIMEDOUT)d.error="Истекло время ожидания сайта.";
-    else if(rc==CURLE_FILESIZE_EXCEEDED)d.error="Файл больше 12 МиБ.";
-    else if(rc==CURLE_PEER_FAILED_VERIFICATION)d.error="Не удалось проверить сертификат сайта.";
-    else if(rc!=CURLE_OK && d.error.isEmpty())d.error="Не удалось загрузить файл по HTTPS.";
+    if(rc==CURLE_OPERATION_TIMEDOUT)d.error=QtUiText("Истекло время ожидания сайта.");
+    else if(rc==CURLE_FILESIZE_EXCEEDED)d.error=QtUiText("Файл больше 12 МиБ.");
+    else if(rc==CURLE_PEER_FAILED_VERIFICATION)d.error=QtUiText("Не удалось проверить сертификат сайта.");
+    else if(rc!=CURLE_OK && d.error.isEmpty())d.error=QtUiText("Не удалось загрузить файл по HTTPS.");
 }
 #ifdef TG_TEST
 #include "../tests/urlFixture.h"
 #include "../tests/publicPostFixture.h"
 #endif
 QString validate(Download &d,QByteArray &format) {
-    if(d.status>=300 && d.status<400)return "Сайт перенаправляет запрос. Нужна конечная ссылка на файл.";
-    if(d.status>=400)return QString("Сайт не выдал файл (HTTP %1). Выберите локальную копию.").arg(d.status);
+    if(d.status>=300 && d.status<400)return QtUiText("Сайт перенаправляет запрос. Нужна конечная ссылка на файл.");
+    if(d.status>=400)return QString(QtUiText("Сайт не выдал файл (HTTP %1). Выберите локальную копию.")).arg(d.status);
     if(!d.error.isEmpty())return d.error;
-    if(!d.verified || d.status!=200)return "Не удалось подтвердить загрузку по HTTPS.";
-    if(d.body.isEmpty() || d.body.size()>byteLimit)return "Файл пуст или превышает 12 МиБ.";
+    if(!d.verified || d.status!=200)return QtUiText("Не удалось подтвердить загрузку по HTTPS.");
+    if(d.body.isEmpty() || d.body.size()>byteLimit)return QtUiText("Файл пуст или превышает 12 МиБ.");
     const auto mime=d.mime.section(';',0,0).trimmed().toLower();
     if(mime=="image/jpeg")format="jpeg";
     else if(mime=="image/png")format="png";
     else if(mime=="image/webp")format="webp";
-    else return "Нужна прямая ссылка на PNG, JPEG или WebP. Страницы и видео не загружаются.";
+    else return QtUiText("Нужна прямая ссылка на PNG, JPEG или WebP. Страницы и видео не загружаются.");
     QBuffer buffer(&d.body);
     buffer.open(QIODevice::ReadOnly);
     QImageReader reader(&buffer,format);
     reader.setAutoDetectImageFormat(false);
     const QSize size=reader.size();
-    if(size.isEmpty())return "Содержимое не соответствует формату изображения.";
+    if(size.isEmpty())return QtUiText("Содержимое не соответствует формату изображения.");
     if(size.width()>16000 || size.height()>16000 || qint64(size.width())*size.height()>24000000)
-        return "Изображение превышает 24 Мп или 16 000 пикселей по стороне.";
-    if(format=="webp" && reader.imageCount()>1)return "Нужна статичная картинка без анимации.";
+        return QtUiText("Изображение превышает 24 Мп или 16 000 пикселей по стороне.");
+    if(format=="webp" && reader.imageCount()>1)return QtUiText("Нужна статичная картинка без анимации.");
     if(format=="png") {
         for(qsizetype pos=8;pos+12<=d.body.size();){
             const auto type=d.body.mid(pos+4,4);
             if(type=="IDAT")break;
-            if(type=="acTL")return "Нужна статичная картинка без анимации.";
+            if(type=="acTL")return QtUiText("Нужна статичная картинка без анимации.");
             const auto len=qFromBigEndian<quint32>(d.body.constData()+pos);
             pos+=qsizetype(len)+12;
         }
     }
     auto decoded=reader.read();
-    if(decoded.isNull() || decoded.size()!=size)return "Не удалось декодировать изображение.";
+    if(decoded.isNull() || decoded.size()!=size)return QtUiText("Не удалось декодировать изображение.");
     return {};
 }
 }
@@ -281,13 +282,13 @@ QJsonObject object(const QUrl &url,QString &error) {
 #endif
         transfer(url,d,8500);
     if(!d.verified || d.status!=200 || !d.error.isEmpty()) {
-        error=d.status==429 ? "Сервис временно ограничил запросы. Попробуйте позже." :
-              (d.status==401 || d.status==403 || d.status==404) ? "Пост недоступен. Проверьте, что он открыт и ссылка верна." :
-              "Сервис не ответил. Повторите позже или добавьте файлы.";
+        error=d.status==429 ? QtUiText("Сервис временно ограничил запросы. Попробуйте позже.") :
+              (d.status==401 || d.status==403 || d.status==404) ? QtUiText("Пост недоступен. Проверьте, что он открыт и ссылка верна.") :
+              QtUiText("Сервис не ответил. Повторите позже или добавьте файлы.");
         return {};
     }
     auto j=QJsonDocument::fromJson(d.body);
-    if(!j.isObject())error="Сервис не вернул данные открытого поста.";
+    if(!j.isObject())error=QtUiText("Сервис не вернул данные открытого поста.");
     return j.object();
 }
 using Hosts=QStringList;
@@ -309,7 +310,7 @@ Map saveImage(const QUrl &url,const QString &root,long limitMs,long *http=nullpt
     if(!problem.isEmpty())return {{"error",problem}};
     QTemporaryFile file(root+"/Image-XXXXXX."+QString::fromLatin1(format=="jpeg"?"jpg":format));
     if(!file.open() || file.write(d.body)!=d.body.size() || !file.flush())
-        return {{"error","Не удалось сохранить изображение во временную папку."}};
+        return {{"error",QtUiText("Не удалось сохранить изображение во временную папку.")}};
     file.setAutoRemove(false);
     return {{"path",file.fileName()}};
 }
@@ -327,13 +328,13 @@ Map post(const QString &input,const QString &root) {
             actor=object(api("https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle",{{"handle",actor}}),
                          error)["did"].toString();
         if(!error.isEmpty())return {{"error",error}};
-        if(!didPattern.match(actor).hasMatch())return {{"error","Не найден открытый профиль Bluesky."}};
+        if(!didPattern.match(actor).hasMatch())return {{"error",QtUiText("Не найден открытый профиль Bluesky.")}};
         const auto uri="at://"+actor+"/app.bsky.feed.post/"+match.captured(2);
         const auto j=object(api("https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts",{{"uris",uri}}),error);
         if(!error.isEmpty())return {{"error",error}};
         const auto records=j["posts"].toArray();
         const auto p=records.isEmpty() ? QJsonObject() : records[0].toObject();
-        if(p["uri"].toString()!=uri)return {{"error","Открытый пост Bluesky не найден."}};
+        if(p["uri"].toString()!=uri)return {{"error",QtUiText("Открытый пост Bluesky не найден.")}};
         caption=p["record"].toObject()["text"].toString().left(10000);
         const auto h=p["author"].toObject()["handle"].toString();
         if(handlePattern.match(h).hasMatch())authorName="@"+h;
@@ -355,7 +356,7 @@ Map post(const QString &input,const QString &root) {
         if(p["id"].toString()!=id || p["visibility"].toString()!="public" ||
            (author.compare(match.captured(1),Qt::CaseInsensitive)!=0 &&
             author.compare(match.captured(1)+"@"+h,Qt::CaseInsensitive)!=0))
-            return {{"error","Нужна ссылка на открытый пост этого автора в Mastodon."}};
+            return {{"error",QtUiText("Нужна ссылка на открытый пост этого автора в Mastodon.")}};
         authorName="@"+author;
         caption=plain(p["content"].toString());
         for(const auto &v:p["media_attachments"].toArray()) {
@@ -372,32 +373,32 @@ Map post(const QString &input,const QString &root) {
         if(!error.isEmpty())return {{"error",error}};
         const auto pages=j["query"].toObject()["pages"].toArray();
         const auto info=pages.isEmpty()?QJsonArray():pages[0].toObject()["imageinfo"].toArray();
-        if(info.isEmpty())return {{"error","Файл не найден в Wikimedia Commons."}};
+        if(info.isEmpty())return {{"error",QtUiText("Файл не найден в Wikimedia Commons.")}};
         const auto p=info[0].toObject();
         if(!QStringList{"image/jpeg","image/png","image/webp"}.contains(p["mime"].toString()))
-            return {{"error","Commons: нужен статичный JPEG, PNG или WebP."}};
+            return {{"error",QtUiText("Commons: нужен статичный JPEG, PNG или WebP.")}};
         const auto meta=p["extmetadata"].toObject();
         const auto field=[&](QString k){return plain(meta[k].toObject()["value"].toString());};
         const auto desc=field("ImageDescription"), author=field("Artist"), license=field("LicenseShortName");
         authorName=author;
         licenseName=license;
-        caption=(desc.isEmpty()?title.mid(5):desc)+"\n\nИсточник: "+page.adjusted(QUrl::RemoveQuery).toString();
-        if(!author.isEmpty())caption+="\nАвтор: "+author;
-        if(!license.isEmpty())caption+="\nЛицензия: "+license;
+        caption=(desc.isEmpty()?title.mid(5):desc)+QtUiText("\n\nИсточник: ")+page.adjusted(QUrl::RemoveQuery).toString();
+        if(!author.isEmpty())caption+=QtUiText("\nАвтор: ")+author;
+        if(!license.isEmpty())caption+=QtUiText("\nЛицензия: ")+license;
         photos.append({p["url"].toString(),p["thumburl"].toString()});
         mediaHosts={"upload.wikimedia.org"};
-    } else return {{"error","Источник не поддерживает импорт по ссылке."}};
-    if(photos.isEmpty())return {{"error","В открытом посте нет отдельных фотографий. Видео и обложки чужих ссылок не импортируются."}};
-    if(photos.size()>10)return {{"error","В посте больше 10 изображений. Выберите нужные файлы вручную."}};
+    } else return {{"error",QtUiText("Источник не поддерживает импорт по ссылке.")}};
+    if(photos.isEmpty())return {{"error",QtUiText("В открытом посте нет отдельных фотографий. Видео и обложки чужих ссылок не импортируются.")}};
+    if(photos.size()>10)return {{"error",QtUiText("В посте больше 10 изображений. Выберите нужные файлы вручную.")}};
     QElapsedTimer elapsed;
     elapsed.start();
     QStringList paths;
     int lowerResolution=0;
     for(const auto &[main,preview]:photos) {
         const auto tryUrl=[&](const QString &raw,long *status) -> Map {
-            if(!permitted(raw,mediaHosts))return {{"error","Неподдерживаемый медиасервер."}};
+            if(!permitted(raw,mediaHosts))return {{"error",QtUiText("Неподдерживаемый медиасервер.")}};
             const auto left=38000-elapsed.elapsed();
-            if(left<1000)return {{"error","Истекло время загрузки поста."}};
+            if(left<1000)return {{"error",QtUiText("Истекло время загрузки поста.")}};
             return saveImage(QUrl(normalized(raw)),root,long(qMin<qint64>(7000,left)),status);
         };
         long status=0;
@@ -409,7 +410,7 @@ Map post(const QString &input,const QString &root) {
         }
         if(r.contains("error")) {
             for(const auto &f:paths)QFile::remove(f);
-            return {{"error","Не удалось добавить весь пост: "+r["error"].toString()}};
+            return {{"error",QtUiText("Не удалось добавить весь пост: ")+r["error"].toString()}};
         }
         paths << r["path"].toString();
     }
@@ -418,7 +419,7 @@ Map post(const QString &input,const QString &root) {
             {"author",authorName},{"license",licenseName}};
 }
 Map download(const QString &input,const QString &root) {
-    if(source(input)!="image")return {{"error","Нужна HTTPS-ссылка на изображение с публичного сайта."}};
+    if(source(input)!="image")return {{"error",QtUiText("Нужна HTTPS-ссылка на изображение с публичного сайта.")}};
     return saveImage(QUrl(normalized(input),QUrl::StrictMode),root,12000);
 }
 }

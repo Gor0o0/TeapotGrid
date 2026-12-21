@@ -1,26 +1,65 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs as Native
+import QtCore as Core
+import "NightPalette.js" as Night
 
 ApplicationWindow {
     id: win
+    readonly property string uiLanguage: typeof localeUi === "undefined" || !localeUi ? "ru" : localeUi.language
+    readonly property var uiLanguages: typeof localeUi === "undefined" || !localeUi ? [] : localeUi.languages
+    function chooseUiLanguage(code) {
+        if (typeof localeUi !== "undefined" && localeUi && studio.busy === "")
+            localeUi.language = code
+    }
     visible: true
     width: 1240
     height: 780
     minimumWidth: 1000
     minimumHeight: 660
     title: "TeapotGrid"
-    color: "#fff8ee"
-    palette.highlight: "#c82250"
-    palette.buttonText: "#391e2c"
+    // Fullscreen is a window mode, independent of the editor's F9 panels.
+    property bool restoreMaximizedAfterFullscreen: false
+    function toggleFullscreen() {
+        if (visibility === Window.FullScreen) {
+            if (restoreMaximizedAfterFullscreen)
+                showMaximized()
+            else
+                showNormal()
+        } else {
+            restoreMaximizedAfterFullscreen = visibility === Window.Maximized
+            showFullScreen()
+        }
+    }
+    Shortcut {
+        objectName: "toggleFullscreenShortcut"
+        sequence: "F11"
+        context: Qt.ApplicationShortcut
+        enabled: !projectTurn.held && !picker.visible && (!win.editing || !loader.item || !loader.item.nativeExportDialogOpen)
+        autoRepeat: false
+        onActivated: win.toggleFullscreen()
+    }
+    color: Night.color((typeof win !== "undefined" && win.night === true), "#fff8ee", "surface")
+    palette.highlight: skin("#9e2857","material")
+    palette.buttonText: skin("#391e2c","ink")
+    palette.base: skin("#fffaf6","surface")
+    palette.alternateBase: skin("#f5e1dc","surface")
+    palette.window: skin("#fff8ee","surface")
+    palette.button: skin("#f7e8e4","surface")
+    palette.windowText: skin("#391e2c","ink")
+    palette.text: skin("#492437","ink")
+    palette.placeholderText: night ? "#a99cbd" : "#805e6d"
+    palette.highlightedText: night ? "#fff0ff" : "#fff8ef"
     font.pixelSize: 14
     property bool editing: !!studio.project.slides
-    property color berry: "#c82250"
-    property color wine: "#711934"
-    property color blush: "#fbe1df"
-    property color line: "#e9cbc7"
+    property color berry: skin("#c82250","accent")
+    property color wine: skin("#711934","ink")
+    property color blush: skin("#fbe1df","surface")
+    property color line: skin("#e9cbc7","edge")
     property color cream: "#fff9f0"
+    readonly property color paper: skin("#fff9f0","surface")
     property string serif: Qt.platform.os === "windows" ? "Georgia" : "DejaVu Serif"
     property var doc: studio.project
     property var bg: doc.assets || []
@@ -49,7 +88,7 @@ ApplicationWindow {
     readonly property bool importing: importer.visible
     Shortcut {
         sequence: "Ctrl+S"
-        enabled: editing && !importing && studio.busy === ""
+        enabled: editing && !projectTurn.held && !importing && studio.busy === ""
         onActivated: studio.saveSlide(pos < 0)
     }
     function thumb(asset) {
@@ -68,15 +107,162 @@ ApplicationWindow {
     onClosing: close => {
         close.accepted = studio.busy === "" && studio.flush();
     }
-    Loader {
-        id: loader
+    property alias menuPreferences: menuPrefs
+    readonly property bool night: menuPrefs.darkMode
+    readonly property bool themeChanging: mirrorTheme.held
+    function skin(original, role) { return Night.color(night, original, role) }
+    function setNightTheme(enabled) {
+        if (enabled !== night && !themeChanging)
+            mirrorTheme.start(enabled, menuPrefs.motion && !greeting)
+    }
+    MirrorThemeTransition {
+        id: mirrorTheme
+        objectName: "themeTransition"
+        stained: menuPrefs.themeTransitionStyle === "stained"
         anchors.fill: parent
-        source: editing ? "Editor.qml" : "Home.qml"
+        onChange: enabled => menuPrefs.darkMode = enabled
+    }
+    readonly property bool wantStartup: menuPrefs.motion && !menuPrefs.skipStartup &&
+        !(typeof teapotTestLaunch !== "undefined" && teapotTestLaunch)
+    property bool menuLaunched: false
+    property bool greeting: false
+    Core.Settings {
+        id: menuPrefs
+        objectName: "teapotMenuPreferences"
+        location: Core.StandardPaths.writableLocation(Core.StandardPaths.AppConfigLocation) + "/menu.ini"
+        category: "Home"
+        property bool motion: true
+        property bool dense: false
+        property bool skipStartup: false
+        property bool darkMode: false
+        property string projectTransition: "wind"
+        property string themeTransitionStyle: "gradient"
+    }
+    Component.onCompleted: {
+        greeting = wantStartup
+        screenEditing = editing
+        menuLaunched = true
+    }
+    property bool screenEditing: false
+    property bool newProjectCrossing: false
+    property var projectView: null
+    property var nextProjectAction: null
+    readonly property bool projectTransitionActive: projectTurn.held
+    readonly property bool canAnimateProject: menuPrefs.motion && !greeting && !themeChanging
+    function projectCardBounds(card) {
+        if (!card || card.width < 8 || card.height < 8 || loader.width <= 0 || loader.height <= 0)
+            return null
+        const at = card.mapToItem(loader, 0, 0)
+        return Qt.rect(at.x / loader.width, at.y / loader.height,
+                       card.width / loader.width, card.height / loader.height)
+    }
+    function openProjectCard(project, card, done, folder) {
+        if (projectTurn.held || studio.busy !== "") return
+        projectView = {id: project.id, done: done, folder: folder, card: projectCardBounds(card)}
+        if (!canAnimateProject) { studio.open(project.id); return }
+        nextProjectAction = () => studio.open(project.id)
+        projectTurn.start(false, projectView.card)
+    }
+    function backToProjects() {
+        if (projectTurn.held || studio.busy !== "" || !studio.flush()) return
+        if (!canAnimateProject) {
+            studio.home()
+            if (!editing && loader.item && projectView) loader.item.restoreProjectCard(projectView)
+            return
+        }
+        nextProjectAction = () => studio.home()
+        projectTurn.start(true, projectView ? projectView.card : null)
+    }
+    function setProjectReturnTarget() {
+        if (!projectTurn.held || !projectTurn.returning || win.editing || !loader.item || !win.projectView)
+            return false
+        if (typeof loader.item.restoreProjectCard !== "function") return false
+        const card = loader.item.restoreProjectCard(win.projectView)
+        const bounds = projectCardBounds(card)
+        if (!bounds) return false
+        projectTurn.targetCard = bounds
+        return true
+    }
+    onEditingChanged: {
+        if (!projectTurn.held && !newProjectCrossing) screenEditing = editing
+    }
+    Item {
+        anchors.fill: parent
+        clip: true
+        Item {
+            id: projectScene
+            width: parent.width; height: parent.height
+            x: projectTurn.cameraX; y: projectTurn.cameraY
+            scale: projectTurn.cameraZoom
+            transformOrigin: Item.TopLeft
+            Loader {
+                id: loader
+                anchors.fill: parent
+                active: win.menuLaunched
+                asynchronous: (win.greeting && !win.screenEditing) || win.projectTransitionActive
+                onLoaded: if (win.projectTransitionActive && projectTurn.returning)
+                              win.setProjectReturnTarget()
+                enabled: !win.greeting
+                source: win.screenEditing ? "Editor.qml" : "Home.qml"
+            }
+        }
+    }
+    readonly property Item projectTurn: menuPrefs.projectTransition === "door" ? doorTurn : windTurn
+    function swapProjectPage(which) {
+        const job = win.nextProjectAction
+        win.nextProjectAction = null
+        if (job) job()
+        win.screenEditing = win.editing
+        which.forceActiveFocus(Qt.OtherFocusReason)
+        if (which.returning && !win.setProjectReturnTarget())
+            Qt.callLater(win.setProjectReturnTarget)
+    }
+    function finishProjectTransition() {
+        if (!loader.item) return
+        if (win.screenEditing) loader.item.restoreNavigationFocus()
+        else loader.item.forceActiveFocus(Qt.OtherFocusReason)
+    }
+    ProjectCardTransition {
+        id: doorTurn
+        anchors.fill: parent
+        pageReady: loader.status === Loader.Ready || loader.status === Loader.Error
+        libraryVisible: !win.screenEditing
+        onSwapPage: win.swapProjectPage(doorTurn)
+        onFinished: win.finishProjectTransition()
+    }
+    WindProjectTransition {
+        id: windTurn
+        anchors.fill: parent
+        pageReady: loader.status === Loader.Ready || loader.status === Loader.Error
+        libraryVisible: !win.screenEditing
+        onSwapPage: win.swapProjectPage(windTurn)
+        onFinished: win.finishProjectTransition()
+    }
+    Shortcut {
+        sequence: "Esc"
+        enabled: win.greeting && splashLoader.item !== null
+        onActivated: splashLoader.item.skip()
+    }
+    Loader {
+        id: splashLoader
+        anchors.fill: parent
+        z: 1000
+        active: win.greeting || loader.status === Loader.Error
+        sourceComponent: StartupSplash {
+            nightMode: win.night === true
+            ready: loader.status === Loader.Ready
+            failed: loader.status === Loader.Error
+            onFinished: {
+                win.greeting = false
+                if (loader.item) loader.item.forceActiveFocus(Qt.OtherFocusReason)
+            }
+            onQuitRequested: win.close()
+        }
     }
     Native.FileDialog {
         id: picker
         fileMode: Native.FileDialog.OpenFiles
-        nameFilters: ["Изображения (*.png *.jpg *.jpeg *.webp *.PNG *.JPG *.JPEG *.WEBP)"]
+        nameFilters: [qsTr("Изображения (*.png *.jpg *.jpeg *.webp *.PNG *.JPG *.JPEG *.WEBP)")]
         onAccepted: studio.files(selectedFiles)
     }
     Dialog {
@@ -92,18 +278,18 @@ ApplicationWindow {
         readonly property bool useX: sourceKind === "x"
         readonly property bool fileOnly: sourceKind.startsWith("local-")
         readonly property var sources: ({
-            empty: "Пост или изображение", telegram: "Telegram", x: "X / Twitter",
+            empty: qsTr("Пост или изображение"), telegram: "Telegram", x: "X / Twitter",
             bluesky: "Bluesky", mastodon: "Mastodon", commons: "Wikimedia Commons",
-            image: "Изображение", invalid: "Проверьте ссылку", unsupported: "Нужна ссылка на пост",
+            image: qsTr("Изображение"), invalid: qsTr("Проверьте ссылку"), unsupported: qsTr("Нужна ссылка на пост"),
             "local-pinterest": "Pinterest", "local-instagram": "Instagram", "local-threads": "Threads",
-            "local-reddit": "Reddit", "local-flickr": "Flickr", "local-vk": "ВКонтакте",
+            "local-reddit": "Reddit", "local-flickr": "Flickr", "local-vk": qsTr("ВКонтакте"),
             "local-facebook": "Facebook", "local-tiktok": "TikTok"
         })
         property string xResult: ""
         function pasteLink() {
             const text=importUi.pastedText()
             if (!text || text.length>4096 || /[\r\n]/.test(text)) {
-                feedback = !text ? "В буфере нет текста. Введённая ссылка сохранена." : "Скопируйте одну ссылку, до 4096 знаков."
+                feedback = !text ? qsTr("В буфере нет текста. Введённая ссылка сохранена.") : qsTr("Скопируйте одну ссылку, до 4096 знаков.")
                 return
             }
             feedback=""
@@ -126,6 +312,7 @@ ApplicationWindow {
         onClosed: {
             acceptingFeedback = false
             if (!preparing) studio.reset()
+            if (win.newProjectCrossing && !win.editing) win.newProjectCrossing = false
         }
         onOpened: {
             acceptingFeedback = true
@@ -134,7 +321,7 @@ ApplicationWindow {
         }
         anchors.centerIn: parent
         modal: true
-        title: editing ? "Дополнительный импорт" : "Новая карусель"
+        title: editing ? qsTr("Дополнительный импорт") : qsTr("Новая карусель")
         closePolicy: Popup.NoAutoClose
         header: Rectangle {
             height: 45
@@ -150,7 +337,7 @@ ApplicationWindow {
             }
         }
         background: Rectangle {
-            color: cream
+            color: paper
             radius: 12
             border.color: line
         }
@@ -162,10 +349,10 @@ ApplicationWindow {
                 objectName: "titleInput"
                 visible: !editing
                 Layout.fillWidth: true
-                placeholderText: "Название проекта"
+                placeholderText: qsTr("Название проекта")
                 maximumLength: 70
                 background: Rectangle {
-                    color: "#fffdf9"; radius: 5
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#fffdf9", "surface"); radius: 5
                     border.color: titleInput.activeFocus ? wine : line
                 }
             }
@@ -178,7 +365,7 @@ ApplicationWindow {
                     spacing: 4
                     Note {
                         Layout.fillWidth: true
-                        text: "Локальные файлы"
+                        text: qsTr("Локальные файлы")
                         font.bold: true
                         color: wine
                     }
@@ -186,7 +373,7 @@ ApplicationWindow {
                         id: fileButton
                         objectName: "files"
                         Layout.fillWidth: true
-                        text: "＋  Выбрать файлы"
+                        text: qsTr("＋  Выбрать файлы")
                         onClicked: picker.open()
                     }
                 }
@@ -198,7 +385,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Note {
-                            text: "По ссылке"
+                            text: qsTr("По ссылке")
                             font.bold: true
                             color: wine
                         }
@@ -206,7 +393,7 @@ ApplicationWindow {
                             implicitHeight: 27
                             implicitWidth: sourceText.implicitWidth + 24
                             radius: 6
-                            color: importer.useX ? "#362331" : "#f7e4e2"
+                            color: importer.useX ? Night.color((typeof win !== "undefined" && win.night === true), "#362331", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#f7e4e2", "surface")
                             Note {
                                 id: sourceText
                                 objectName: "detectedSource"
@@ -214,22 +401,22 @@ ApplicationWindow {
                                 font.pixelSize: 13
                                 font.bold: true
                                 color: importer.useX ? cream : wine
-                                text: importer.sources[importer.sourceKind] || "Проверьте ссылку"
+                                text: importer.sources[importer.sourceKind] || qsTr("Проверьте ссылку")
                             }
                         }
                         Tag {
                             id: helpBadge
                             visible: importer.useX
                             objectName: "xBadge"
-                            text: "Эксперимент   ?"
+                            text: qsTr("Эксперимент   ?")
                             implicitHeight: 30
                             leftPadding: 3
                             rightPadding: 3
-                            ink: "#811835"
-                            Accessible.name: "Эксперимент. Как работает импорт из X"
+                            ink: Night.color((typeof win !== "undefined" && win.night === true), "#811835", "ink")
+                            Accessible.name: qsTr("Эксперимент. Как работает импорт из X")
                             background: Rectangle {
                                 radius: 15
-                                color: helpBadge.down ? "#eab5bd" : helpBadge.hovered ? "#ffced9" : "#fbe1df"
+                                color: helpBadge.down ? Night.color((typeof win !== "undefined" && win.night === true), "#eab5bd", "surface") : helpBadge.hovered ? Night.color((typeof win !== "undefined" && win.night === true), "#ffced9", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#fbe1df", "surface")
                                 border.color: helpBadge.visualFocus ? wine : "#d7a3a9"
                                 border.width: helpBadge.visualFocus ? 2 : 1
                             }
@@ -246,7 +433,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 35
                             maximumLength: 4097
-                            placeholderText: "Вставьте HTTPS-ссылку на пост или картинку"
+                            placeholderText: qsTr("Вставьте HTTPS-ссылку на пост или картинку")
                             inputMethodHints: Qt.ImhUrlCharactersOnly
                             onAccepted: importer.fetchPost()
                             onTextEdited: {
@@ -254,13 +441,13 @@ ApplicationWindow {
                                 importer.linkState = ""
                             }
                             background: Rectangle {
-                                color: "#fffdf9"; radius: 5
+                                color: Night.color((typeof win !== "undefined" && win.night === true), "#fffdf9", "surface"); radius: 5
                                 border.color: linkInput.activeFocus ? wine : line
                             }
                         }
                         Tag {
                             objectName: "pasteLink"
-                            text: "Вставить"
+                            text: qsTr("Вставить")
                             enabled: !importer.preparing
                             onClicked: importer.pasteLink()
                             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) importer.pasteLink() }
@@ -269,7 +456,7 @@ ApplicationWindow {
                             id: fetchButton
                             objectName: "fetch"
                             visible: !importer.fileOnly
-                            text: importer.useX ? "Импорт из X" : importer.linkState === "error" ? "Повторить" : "Загрузить"
+                            text: importer.useX ? qsTr("Импорт из X") : importer.linkState === "error" ? qsTr("Повторить") : qsTr("Загрузить")
                             hot: importer.useX
                             enabled: !importer.preparing && !!linkInput.text.trim()
                             onClicked: {
@@ -294,22 +481,22 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? implicitHeight : 0
                 wrapMode: Text.Wrap
-                color: "#805769"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#805769", "ink")
                 font.pixelSize: 12
                 text: importer.fileOnly
-                    ? "По этой ссылке файлы не загружаются. Сохраните фото и добавьте его кнопкой «Выбрать файлы» слева."
+                    ? qsTr("По этой ссылке файлы не загружаются. Сохраните фото и добавьте его кнопкой «Выбрать файлы» слева.")
                     : importer.sourceKind === "empty"
-                        ? "Telegram, Bluesky, Mastodon, Wikimedia Commons, X и прямые ссылки на фото."
-                        : importer.sourceKind === "mastodon" ? "Открытые посты на mastodon.social и mastodon.online."
-                            : importer.sourceKind === "commons" ? "Ссылка на страницу одного файла JPEG, PNG или WebP."
-                                : importer.sourceKind === "bluesky" ? "Фото и подпись из одного открытого поста." : ""
+                        ? qsTr("Telegram, Bluesky, Mastodon, Wikimedia Commons, X и прямые ссылки на фото.")
+                        : importer.sourceKind === "mastodon" ? qsTr("Открытые посты на mastodon.social и mastodon.online.")
+                            : importer.sourceKind === "commons" ? qsTr("Ссылка на страницу одного файла JPEG, PNG или WebP.")
+                                : importer.sourceKind === "bluesky" ? qsTr("Фото и подпись из одного открытого поста.") : ""
             }
             Rectangle {
                 visible: importer.useX
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(51, warningText.implicitHeight + 12)
                 radius: 6
-                color: "#f9e4e1"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#f9e4e1", "surface")
                 Rectangle { width: 3; height: parent.height - 14; y: 7; color: berry; radius: 1 }
                 Note {
                     id: warningText
@@ -319,8 +506,8 @@ ApplicationWindow {
                     anchors.rightMargin: 8
                     wrapMode: Text.Wrap
                     font.pixelSize: 13
-                    color: "#63223a"
-                    text: "По кнопке «Импорт из X» передадим ссылку без имени и параметров стороннему сервису FxEmbed.\nПри сбое попробуем vxTwitter. Приватные посты не поддерживаются. Импорт может не сработать."
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#63223a", "ink")
+                    text: qsTr("По кнопке «Импорт из X» передадим ссылку без имени и параметров стороннему сервису FxEmbed.\nПри сбое попробуем vxTwitter. Приватные посты не поддерживаются. Импорт может не сработать.")
                 }
             }
             Rectangle {
@@ -328,15 +515,15 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: importFeedback.implicitHeight + 14
                 radius: 5
-                color: importer.feedback ? "#fae5e3" : "#f2e9dc"
-                border.color: importer.feedback ? "#cc8b8e" : line
+                color: importer.feedback ? Night.color((typeof win !== "undefined" && win.night === true), "#fae5e3", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#f2e9dc", "surface")
+                border.color: importer.feedback ? Night.color((typeof win !== "undefined" && win.night === true), "#cc8b8e", "edge") : line
                 Note {
                     id: importFeedback
                     objectName: "importFeedback"
                     anchors.fill: parent
                     anchors.margins: 7
                     wrapMode: Text.Wrap
-                    text: importer.feedback || (importer.xResult ? importer.xResult : importer.sourceKind === "image" ? "Изображение добавлено в очередь. Распознавание запустится при импорте с включённым OCR." : "Пост загружен. Проверьте очередь перед добавлением.")
+                    text: importer.feedback || (importer.xResult ? importer.xResult : importer.sourceKind === "image" ? qsTr("Изображение добавлено в очередь. Распознавание запустится при импорте с включённым OCR.") : qsTr("Пост загружен. Проверьте очередь перед добавлением."))
                     color: wine
                     font.pixelSize: 12
                 }
@@ -351,9 +538,9 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     selectByMouse: true
                     font.pixelSize: 12
-                    text: "Подпись поста: " + studio.post
+                    text: qsTr("Подпись поста: ") + studio.post
                     color: wine
-                    background: Rectangle { radius: 5; color: "#f7e9e3" }
+                    background: Rectangle { radius: 5; color: Night.color((typeof win !== "undefined" && win.night === true), "#f7e9e3", "surface") }
                 }
             }
             ImportShelf {
@@ -366,7 +553,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 52
                 radius: 6
-                color: separate.checked ? "#fbe1df" : "#f5e9e1"
+                color: separate.checked ? Night.color((typeof win !== "undefined" && win.night === true), "#fbe1df", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#f5e9e1", "surface")
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 6
@@ -375,7 +562,7 @@ ApplicationWindow {
                     StudioCheck {
                         id: separate
                         objectName: "separate"
-                        text: "Разделить текст и фон"
+                        text: qsTr("Разделить текст и фон")
                         font.bold: true
                         onCheckedChanged: if (checked) ocr.checked = true
                     }
@@ -384,8 +571,8 @@ ApplicationWindow {
                         color: wine
                         font.pixelSize: 12
                         wrapMode: Text.Wrap
-                        text: "Очистим копию фона. Строки можно двигать и менять. Шрифт примерный. " +
-                              (editing ? "Только для этой порции." : "Выбор запомнится в проекте.")
+                        text: qsTr("Очистим копию фона. Строки можно двигать и менять. Шрифт примерный. ") +
+                              (editing ? qsTr("Только для этой порции.") : qsTr("Выбор запомнится в проекте."))
                     }
                 }
             }
@@ -395,23 +582,24 @@ ApplicationWindow {
                     enabled: !separate.checked
                     objectName: "ocr"
                     checked: true
-                    text: "Распознать текст каждой картинки · RU / EN"
+                    text: qsTr("Распознать текст каждой картинки · RU / EN")
                     Layout.minimumWidth: 180
                     Layout.fillWidth: true
                 }
                 Tag {
-                    text: "Отмена"
+                    text: qsTr("Отмена")
                     onClicked: importer.close()
                 }
                 Tag {
                     objectName: "commit"
                     hot: true
-                    text: studio.pending.length ? ((editing ? "Добавить" : "Создать") + "  /  " + studio.pending.length)
-                         : (editing && studio.post ? "Добавить текст" : "Создать")
+                    text: studio.pending.length ? ((editing ? qsTr("Добавить") : qsTr("Создать")) + "  /  " + studio.pending.length)
+                         : (editing && studio.post ? qsTr("Добавить текст") : qsTr("Создать"))
                     enabled: !importer.preparing && (studio.pending.length > 0 || (editing && !!studio.post.trim()))
                     onClicked: {
                         importer.linkState = ""
                         importer.feedback = ""
+                        win.newProjectCrossing = !editing && win.canAnimateProject
                         studio.commit(titleInput.text, ocr.checked, separate.checked)
                     }
                 }
@@ -430,12 +618,12 @@ ApplicationWindow {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onOpened: helpClose.forceActiveFocus(Qt.TabFocusReason)
         onClosed: helpBadge.forceActiveFocus(Qt.TabFocusReason)
-        background: Rectangle { color: "#fff7ef"; radius: 10; border.color: "#d59a9d" }
+        background: Rectangle { color: Night.color((typeof win !== "undefined" && win.night === true), "#fff7ef", "surface"); radius: 10; border.color: Night.color((typeof win !== "undefined" && win.night === true), "#d59a9d", "edge") }
         contentItem: ColumnLayout {
             spacing: 13
             Note {
                 Layout.fillWidth: true
-                text: "X    /    ЭКСПЕРИМЕНТ"
+                text: qsTr("X    /    ЭКСПЕРИМЕНТ")
                 color: berry
                 font.bold: true
                 font.pixelSize: 12
@@ -443,7 +631,7 @@ ApplicationWindow {
             }
             Note {
                 Layout.fillWidth: true
-                text: "Импорт открытого поста"
+                text: qsTr("Импорт открытого поста")
                 font.family: serif
                 font.bold: true
                 font.pixelSize: 21
@@ -453,25 +641,25 @@ ApplicationWindow {
             Note {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Вставьте ссылку с x.com или twitter.com. Только после нажатия «Импорт из X» номер поста получит сторонний сервис FxEmbed. При техническом сбое попробуем vxTwitter. Фото загружаются с pbs.twimg.com."
+                text: qsTr("Вставьте ссылку с x.com или twitter.com. Только после нажатия «Импорт из X» номер поста получит сторонний сервис FxEmbed. При техническом сбое попробуем vxTwitter. Фото загружаются с pbs.twimg.com.")
             }
             Note {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Ключ и вход не нужны. Приватные и удалённые посты недоступны. При отказе в доступе запросы прекращаются."
+                text: qsTr("Ключ и вход не нужны. Приватные и удалённые посты недоступны. При отказе в доступе запросы прекращаются.")
             }
             Note {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: wine
-                text: "Импорт может не сработать. Поддерживаются до четырёх отдельных фото. Если сервис недоступен, выберите локальные файлы."
+                text: qsTr("Импорт может не сработать. Поддерживаются до четырёх отдельных фото. Если сервис недоступен, выберите локальные файлы.")
             }
             Tag {
                 id: helpClose
                 objectName: "xHelpClose"
                 Layout.alignment: Qt.AlignRight
                 hot: true
-                text: "Понятно"
+                text: qsTr("Понятно")
                 onClicked: xHelp.close()
             }
         }
@@ -485,7 +673,7 @@ ApplicationWindow {
         padding: 24
         z: 100
         background: Rectangle {
-            color: cream
+            color: paper
             radius: 10
         }
         contentItem: Note {
@@ -500,12 +688,12 @@ ApplicationWindow {
         padding: 20
         width: Math.min(700, win.width - 70)
         background: Rectangle {
-            color: "#381d2c"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#381d2c", "surface")
             radius: 8
         }
         contentItem: Note {
             text: studio.notice
-            color: cream
+            color: skin("#fff9f0", "ink")
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
         }
@@ -520,6 +708,12 @@ ApplicationWindow {
         function onImported() {
             importer.acceptingFeedback = false
             importer.close();
+            if (win.newProjectCrossing && win.editing) {
+                win.newProjectCrossing = false
+                const pathParts = studio.base.split("/").filter(Boolean)
+                win.projectView = {id: pathParts[pathParts.length-1], done: !!win.doc.done, folder: "*"}
+                projectTurn.start()
+            }
         }
         function onImageRead() {
             importer.xResult = ""

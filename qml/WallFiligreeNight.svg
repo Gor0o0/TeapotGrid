@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="460" height="768" viewBox="0 0 460 768">
+ <defs>
+  <linearGradient id="ivory" x1="0" x2="460" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#7068ca" stop-opacity=".85"/>
+   <stop offset=".54" stop-color="#6f67ca" stop-opacity=".68"/>
+   <stop offset=".83" stop-color="#6b64bb" stop-opacity=".36"/>
+   <stop offset="1" stop-color="#6b64bb" stop-opacity="0"/>
+  </linearGradient>
+  <g id="crown" fill="none" stroke="#6d65c9" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M-12 5h24M-10 2l-4-10 8 4 6-8 6 8 8-4-4 10z"/>
+   <circle cx="0" cy="-14" r="1"/>
+  </g>
+  <g id="diamond" fill="none" stroke="#6f67ca" stroke-width="1.2"><path d="M0-9 5 0 0 9-5 0zM0-4 2.3 0 0 4-2.3 0z"/></g>
+  <g id="star" fill="#6860c7"><path d="M0-6c1 4 2 5 5.5 6C2 1 1 2 0 6c-1-4-2-5-5.5-6C-2-1-1-2 0-6z"/></g>
+  <path id="flourish" fill="none" stroke="url(#ivory)" stroke-width="1.2" stroke-linecap="round" d="M0 26h45c18 0 23 14 42 14 12 0 16-9 26-9 17 0 21 14 35 14 24 0 32-19 57-19h159m-364 9h43c17 0 24 14 45 14 6 0 11-2 15-6m48 9c27 0 36-19 57-19h117m-219 2c14 0 13 13 24 13"/>
+ </defs>
+ <g opacity=".74"><use xlink:href="#flourish"/><use xlink:href="#flourish" transform="translate(0 768) scale(1 -1)"/></g>
+ <g fill="none" stroke="url(#ivory)" stroke-width="1" opacity=".39">
+  <path d="M-18 126c104-97 178-7 265-48 38-18 53-32 109-30m-361 610c103 104 185 19 246 58 38 26 70 27 120 19"/>
+  <path d="M321 164c-15 119 42 171 40 245-1 48-15 111-30 163" stroke-dasharray="2 7"/>
+ </g>
+ <g opacity=".62"><use xlink:href="#crown" x="226" y="52"/><use xlink:href="#crown" x="238" y="718"/><use xlink:href="#diamond" x="176" y="65"/><use xlink:href="#diamond" x="290" y="69"/><use xlink:href="#diamond" x="185" y="702"/><use xlink:href="#diamond" x="300" y="700"/></g>
+ <g opacity=".39"><use xlink:href="#star" x="56" y="62"/><use xlink:href="#star" x="113" y="80"/><use xlink:href="#star" x="331" y="196"/><use xlink:href="#star" x="348" y="322"/><use xlink:href="#star" x="350" y="483"/><use xlink:href="#star" x="322" y="588"/><use xlink:href="#star" x="108" y="696"/><use xlink:href="#star" x="76" y="720"/></g>
+</svg>

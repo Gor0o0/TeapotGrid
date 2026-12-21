@@ -1,9 +1,11 @@
 import QtQuick
+import QtQuick.Window
 import QtCore as Core
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs as Native
 import Teapot 1.0
+import "NightPalette.js" as Night
 
 Item {
     id: editor
@@ -57,6 +59,7 @@ Item {
         else if(index===1) rightMode = rightMode === 0 ? 2 : rightMode - 1
         else bottomMode = bottomMode === 0 ? 2 : bottomMode - 1
     }
+    function restoreNavigationFocus() { page.forceActiveFocus(Qt.OtherFocusReason) }
     function toggleStealth() {
         if (!canvasShortcuts || previewing || ribbonFrom>=0 || view.dragging) return
         page.forceActiveFocus(Qt.ShortcutFocusReason)
@@ -89,12 +92,54 @@ Item {
         if (!rightOpen) rightMode=2
         inspector.contentY=0
     }
-    Shortcut { sequence:"F9"; enabled:editor.canvasShortcuts && !previewing; onActivated:editor.toggleStealth() }
+    property bool captionDetached: false
+    function floatCaption() {
+        if (captionDetached) return
+        if (!captionWindow.positioned) {
+            const screenPoint = dockedCaption.mapToGlobal(
+                Math.max(0, dockedCaption.width - captionWindow.width), 0)
+            const right = win.x + win.width
+            const bottom = win.y + win.height
+            captionWindow.x = Math.round(Math.max(win.x, Math.min(right - captionWindow.width, screenPoint.x)))
+            captionWindow.y = Math.round(Math.max(win.y, Math.min(bottom - captionWindow.height, screenPoint.y)))
+            captionWindow.positioned = true
+        }
+        captionDetached = true
+        Qt.callLater(() => {
+            if (captionWindow.visible) {
+                captionWindow.requestActivate()
+                input.forceActiveFocus(Qt.ShortcutFocusReason)
+            }
+        })
+    }
+    function dockCaption() {
+        if (!captionDetached) return
+        captionDetached = false
+        if (!stealth && !previewing) {
+            mode = 0
+            if (!rightOpen) rightMode = 2
+            win.requestActivate()
+            Qt.callLater(() => {
+                if (input.visible) input.forceActiveFocus(Qt.ShortcutFocusReason)
+            })
+        }
+    }
+    function toggleEditorFocusMode() {
+        const floatingWasActive = captionWindow.active
+        toggleStealth()
+        if (floatingWasActive && stealth) win.requestActivate()
+    }
+    Shortcut {
+        sequence: "F9"
+        context: Qt.ApplicationShortcut
+        enabled: editor.visible && editor.canvasShortcuts && !editor.previewing
+        onActivated: editor.toggleEditorFocusMode()
+    }
     Shortcut { sequence:"Ctrl+1"; enabled:editor.canvasShortcuts && !previewing && !stealth; onActivated:editor.togglePanel(0) }
     Shortcut { sequence:"Ctrl+2"; enabled:editor.canvasShortcuts && !previewing && !stealth; onActivated:editor.togglePanel(1) }
     Shortcut { sequence:"Ctrl+3"; enabled:editor.canvasShortcuts && !previewing && !stealth; onActivated:editor.togglePanel(2) }
     property bool compact: width < 1120
-    readonly property bool canvasShortcuts: studio.busy === "" && !win.importing &&
+    readonly property bool canvasShortcuts: studio.busy === "" && !win.importing && !win.projectTransitionActive &&
         !ocrReview.visible && !ai.visible && !exportOptions.visible && !exportDone.visible && !exportError.visible &&
         !removeDialog.visible && !importDraftMenu.visible && !folder.visible && !colorPicker.opened && !fontPicker.opened && !layerTools.visible && !placementTools.visible && !layerStack.dragging && !expandedLayers.visible
     readonly property var swatches: editorPrefs.swatches.split(",")
@@ -113,6 +158,7 @@ Item {
     property bool syncing: false
     property bool texts: false
     property bool previewing: false
+    readonly property bool nativeExportDialogOpen: folder.visible
     property int ribbonFrom: -1
     property int ribbonTo: -1
     property int priorMode: 0
@@ -128,7 +174,7 @@ Item {
     onTextsChanged: if (!texts) Qt.callLater(revealBackground)
     readonly property var visibleTexts: filterMaterials(drafts, textQuery, false)
     function backgroundName(item, i) {
-        return item.name || ("Фон " + (i + 1))
+        return item.name || (qsTr("Фон ") + (i + 1))
     }
     function filterMaterials(items, query, images) {
         const needle = query.trim().toLocaleLowerCase()
@@ -177,6 +223,12 @@ Item {
                 page.forceActiveFocus(Qt.ShortcutFocusReason)
                 return
             }
+            if (mode === 0 && captionDetached) {
+                if (stealth) stealth = false
+                captionWindow.requestActivate()
+                focusInspector(input, false)
+                return
+            }
             showInspector()
             const target = mode === 0 ? input : mode === 1 ? zoomControl : readControl
             if (target.enabled) focusInspector(target,false)
@@ -192,7 +244,7 @@ Item {
         enabled: previewing && canvasShortcuts
         onActivated: togglePreview()
     }
-    property string projectName: (doc.name || "") + (doc.done ? "  •  Завершён" : "")
+    property string projectName: (doc.name || "") + (doc.done ? qsTr("  •  Завершён") : "")
     property int mode: 0
     property bool original: false
     readonly property var sourcePhoto: bg.find(item => item.file === slide.image.original)
@@ -200,7 +252,12 @@ Item {
     readonly property bool groupSelected: studio.selection.length > 1
     function editText() {
         mode = 0
-        showInspector()
+        if (captionDetached) {
+            if (stealth) stealth = false
+            captionWindow.requestActivate()
+        } else {
+            showInspector()
+        }
         sync()
         focusInspector(input,true)
     }
@@ -221,7 +278,7 @@ Item {
     property real ratio: Math.max(0.01, (slide.image.h || 1) / (slide.image.w || 1))
     Native.FolderDialog {
         id: folder
-        title: "Куда экспортировать PNG"
+        title: qsTr("Куда экспортировать PNG")
         onAccepted: studio.output(selectedFolder, allImages)
     }
     property url lastExportFolder
@@ -247,12 +304,12 @@ Item {
         width: Math.min(420, win.width-36)
         padding: 18
         modal: true
-        background: Rectangle { color: "#fff5ed"; border.color: "#bd788d"; radius: 8 }
+        background: Rectangle { color: Night.color((typeof win !== "undefined" && win.night === true), "#fff5ed", "surface"); border.color: Night.color((typeof win !== "undefined" && win.night === true), "#bd788d", "edge"); radius: 8 }
         contentItem: ColumnLayout {
             spacing: 10
             Note {
                 Layout.fillWidth: true
-                text: "Экспорт PNG"
+                text: qsTr("Экспорт PNG")
                 font.family: serif
                 font.pixelSize: 24
                 font.bold: true
@@ -264,7 +321,7 @@ Item {
                 spacing: 6
                 Tag {
                     Layout.fillWidth: true
-                    text: "Выбранный слайд"
+                    text: qsTr("Выбранный слайд")
                     enabled: pos >= 0
                     objectName: "exportOnlyTab"
                     hot: !allImages
@@ -272,7 +329,7 @@ Item {
                 }
                 Tag {
                     Layout.fillWidth: true
-                    text: "Вся карусель"
+                    text: qsTr("Вся карусель")
                     objectName: "exportAllTab"
                     hot: allImages
                     onClicked: allImages = true
@@ -281,27 +338,27 @@ Item {
             Note {
                 Layout.fillWidth: true
                 objectName: "exportSummary"
-                text: allImages ? ("Сохранённых слайдов: " + slides.length + ". Порядок как в ленте.") :
-                                  (pos < 0 ? "Выберите сохранённый слайд" : "Сохранённый слайд " + (pos+1) + " · " + slides[pos].image.w + " × " + slides[pos].image.h + " px")
+                text: allImages ? (qsTr("Сохранённых слайдов: ") + slides.length + qsTr(". Порядок как в ленте.")) :
+                                  (pos < 0 ? qsTr("Выберите сохранённый слайд") : qsTr("Сохранённый слайд ") + (pos+1) + " · " + slides[pos].image.w + " × " + slides[pos].image.h + " px")
                 wrapMode: Text.Wrap
-                color: "#693749"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#693749", "ink")
             }
             Note {
                 Layout.fillWidth: true
                 text: studio.editedSlides > 0
-                      ? "Экспорт включает только сохранённые версии. Чтобы включить черновые правки, обновите слайды."
-                      : "Нумерованные PNG в исходном разрешении. Будет создана отдельная папка."
+                      ? qsTr("Экспорт включает только сохранённые версии. Чтобы включить черновые правки, обновите слайды.")
+                      : qsTr("Нумерованные PNG в исходном разрешении. Будет создана отдельная папка.")
                 wrapMode: Text.Wrap
                 font.pixelSize: 12
-                color: "#80586a"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#80586a", "ink")
             }
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                Tag { text: "Отмена"; onClicked: exportOptions.close() }
+                Tag { text: qsTr("Отмена"); onClicked: exportOptions.close() }
                 Tag {
                     hot: true
-                    text: "Выбрать папку"
+                    text: qsTr("Выбрать папку")
                     onClicked: { exportOptions.close(); folder.open() }
                 }
             }
@@ -314,12 +371,12 @@ Item {
         width: Math.min(420, win.width-36)
         padding: 18
         modal: true
-        background: Rectangle { color: "#fff5ed"; border.color: "#bd788d"; radius: 8 }
+        background: Rectangle { color: Night.color((typeof win !== "undefined" && win.night === true), "#fff5ed", "surface"); border.color: Night.color((typeof win !== "undefined" && win.night === true), "#bd788d", "edge"); radius: 8 }
         contentItem: ColumnLayout {
             spacing: 10
             Note {
                 Layout.fillWidth: true
-                text: "Не удалось экспортировать"
+                text: qsTr("Не удалось экспортировать")
                 font.family: serif
                 font.pixelSize: 23
                 font.bold: true
@@ -334,19 +391,19 @@ Item {
             }
             Note {
                 Layout.fillWidth: true
-                text: "Проект не изменён. Папка с результатом не создана."
+                text: qsTr("Проект не изменён. Папка с результатом не создана.")
                 wrapMode: Text.Wrap
-                color: "#80586a"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#80586a", "ink")
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: line }
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                Tag { objectName: "exportErrorClose"; text: "К редактору"; onClicked: exportError.close() }
+                Tag { objectName: "exportErrorClose"; text: qsTr("К редактору"); onClicked: exportError.close() }
                 Tag {
                     objectName: "exportRetry"
                     hot: true
-                    text: "Повторить"
+                    text: qsTr("Повторить")
                     onClicked: { exportError.close(); exportOptions.open() }
                 }
             }
@@ -359,13 +416,13 @@ Item {
         width: Math.min(420, win.width-36)
         padding: 18
         modal: true
-        background: Rectangle { color: "#fff5ed"; border.color: "#bd788d"; radius: 8 }
+        background: Rectangle { color: Night.color((typeof win !== "undefined" && win.night === true), "#fff5ed", "surface"); border.color: Night.color((typeof win !== "undefined" && win.night === true), "#bd788d", "edge"); radius: 8 }
         contentItem: ColumnLayout {
             spacing: 12
             Note {
                 Layout.fillWidth: true
                 objectName: "exportDoneCount"
-                text: "Сохранено PNG: " + lastExportCount
+                text: qsTr("Сохранено PNG: ") + lastExportCount
                 font.family: serif
                 font.pixelSize: 24
                 font.bold: true
@@ -374,15 +431,15 @@ Item {
             Note {
                 Layout.fillWidth: true
                 text: (decodeURIComponent(String(lastExportFolder)).split("/").filter(Boolean).pop() || "")
-                color: "#80586a"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#80586a", "ink")
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: line }
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                Tag { objectName: "closeExportDone"; text: "Готово"; onClicked: exportDone.close() }
+                Tag { objectName: "closeExportDone"; text: qsTr("Готово"); onClicked: exportDone.close() }
                 Tag {
-                    text: "Открыть папку"
+                    text: qsTr("Открыть папку")
                     hot: true
                     onClicked: Qt.openUrlExternally(lastExportFolder)
                 }
@@ -398,12 +455,12 @@ Item {
         padding: 18
         onOpened: recognized.forceActiveFocus()
         onClosed: studio.finishOcr("")
-        background: Rectangle { color: "#fff5ed"; border.color: "#bd788d"; radius: 8 }
+        background: Rectangle { color: Night.color((typeof win !== "undefined" && win.night === true), "#fff5ed", "surface"); border.color: Night.color((typeof win !== "undefined" && win.night === true), "#bd788d", "edge"); radius: 8 }
         contentItem: ColumnLayout {
             spacing: 10
             Note {
                 Layout.fillWidth: true
-                text: "Распознанный текст"
+                text: qsTr("Распознанный текст")
                 font.family: serif
                 font.pixelSize: 24
                 font.bold: true
@@ -411,9 +468,9 @@ Item {
             }
             Note {
                 Layout.fillWidth: true
-                text: "Можно поправить ошибки. Текст появится в материалах, слайд не изменится."
+                text: qsTr("Можно поправить ошибки. Текст появится в материалах, слайд не изменится.")
                 wrapMode: Text.Wrap
-                color: "#80586a"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#80586a", "ink")
             }
             ScrollView {
                 Layout.fillWidth: true
@@ -426,20 +483,20 @@ Item {
                     selectByMouse: true
                     color: wine
                     font.pixelSize: 15
-                    background: Rectangle { color: "#fffdf9"; radius: 5; border.color: line }
+                    background: Rectangle { color: Night.color((typeof win !== "undefined" && win.night === true), "#fffdf9", "surface"); radius: 5; border.color: line }
                 }
             }
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
                 Tag {
-                    text: "Отмена"
+                    text: qsTr("Отмена")
                     objectName: "discardOcr"
                     onClicked: ocrReview.close()
                 }
                 Tag {
                     hot: true
-                    text: "В материалы"
+                    text: qsTr("В материалы")
                     objectName: "saveOcr"
                     enabled: !!recognized.text.trim()
                     onClicked: {
@@ -466,14 +523,14 @@ Item {
         padding: 5; leftPadding: 8
         contentItem: Note {
             text: command.text
-            color: !command.enabled ? "#a08891" : command.destructive ? "#a8274c" : "#583046"
+            color: !command.enabled ? Night.color((typeof win !== "undefined" && win.night === true), "#a08891", "ink") : command.destructive ? Night.color((typeof win !== "undefined" && win.night === true), "#a8274c", "ink") : Night.color((typeof win !== "undefined" && win.night === true), "#583046", "ink")
             font.pixelSize: 12
             opacity: command.enabled ? 1 : .71
         }
         background: Rectangle {
             radius: 4
-            color: command.hovered || command.visualFocus ? "#f5dce2" : "transparent"
-            border.color: command.visualFocus ? "#ac4968" : "transparent"
+            color: command.hovered || command.visualFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#f5dce2", "surface") : "transparent"
+            border.color: command.visualFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#ac4968", "edge") : "transparent"
         }
     }
     component PlacementCommands: Column {
@@ -482,7 +539,7 @@ Item {
             width: parent.width
             spacing: 8
             Note {
-                text: "Размер  " + activeLayer.size
+                text: qsTr("Размер  ") + activeLayer.size
                 width: 110
                 height: 32
                 color: wine
@@ -498,10 +555,10 @@ Item {
                 onMoved: edit("size", value)
             }
         }
-        StudioSection {  width: parent.width; text: "РАЗМЕЩЕНИЕ" }
+        StudioSection {  width: parent.width; text: qsTr("РАЗМЕЩЕНИЕ") }
         RowLayout {
             width: parent.width
-            Note { text: "Ширина текста"; color: wine; Layout.fillWidth: true }
+            Note { text: qsTr("Ширина текста"); color: wine; Layout.fillWidth: true }
             TextField {
                 id: widthInput
                 objectName: "layerWidthNumber"
@@ -511,7 +568,7 @@ Item {
                 leftPadding: 8; rightPadding: 22
                 validator: IntValidator { bottom: 2; top: 100 }
                 selectByMouse: false
-                Accessible.name: "Ширина текста в процентах"
+                Accessible.name: qsTr("Ширина текста в процентах")
                 Binding on text {
                     when: !widthInput.activeFocus || widthScrub.active
                     value: String(Math.round((activeLayer.width || .8)*100))
@@ -523,12 +580,12 @@ Item {
                     text=String(Math.round((activeLayer.width || .8)*100))
                 }
                 onEditingFinished: commit()
-                background: Rectangle { radius: 6; color: "#fffaf6"; border.color: widthInput.activeFocus ? berry : line }
+                background: Rectangle { radius: 6; color: Night.color((typeof win !== "undefined" && win.night === true), "#fffaf6", "surface"); border.color: widthInput.activeFocus ? berry : line }
                 Note {
                     anchors.right: parent.right
                     anchors.rightMargin: 6
                     width: 16; height: parent.height
-                    color: "#86566a"; text: "%"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#86566a", "ink"); text: "%"
                 }
                 HoverHandler { cursorShape: Qt.SizeHorCursor }
                 DragHandler {
@@ -546,23 +603,23 @@ Item {
                 }
                 ToolTip.visible: hovered
                 ToolTip.delay: 750
-                ToolTip.text: "Введите 2–100 или потяните влево/вправо"
+                ToolTip.text: qsTr("Введите 2–100 или потяните влево/вправо")
             }
         }
         Row {
             width: parent.width
             spacing: 7
             StudioButton {
-                text: "Найти место"
+                text: qsTr("Найти место")
                 ToolTip.visible: hovered
-                ToolTip.text: "Подбирает читаемое место на фоне, не меняя текст, стиль или фон"
+                ToolTip.text: qsTr("Подбирает читаемое место на фоне, не меняя текст, стиль или фон")
                 width: (parent.width - parent.spacing) / 2
                 enabled: !!activeLayer.text && !activeLayer.hidden
                 onClicked: studio.action("auto")
             }
             StudioButton {
                 objectName: "placeCenter"
-                text: "По центру"
+                text: qsTr("По центру")
                 width: (parent.width - parent.spacing) / 2
                 enabled: !!activeLayer.text && !activeLayer.hidden
                 onClicked: studio.apply({x:.5, y:.5})
@@ -609,8 +666,8 @@ Item {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onClosed: if (trigger.visible && trigger.enabled) trigger.forceActiveFocus(Qt.PopupFocusReason)
         background: Rectangle {
-            radius: 9; color: "#fff8f1"; border.color: "#b8798a"
-            Rectangle { x: 17; width: parent.width-34; height: 3; radius: 1; color: "#a63e61" }
+            radius: 9; color: Night.color((typeof win !== "undefined" && win.night === true), "#fff8f1", "surface"); border.color: Night.color((typeof win !== "undefined" && win.night === true), "#b8798a", "edge")
+            Rectangle { x: 17; width: parent.width-34; height: 3; radius: 1; color: Night.color((typeof win !== "undefined" && win.night === true), "#a63e61", "surface") }
         }
         contentItem: Column {
             id: sheetBody
@@ -625,16 +682,14 @@ Item {
                 StudioButton {
                     kind: StudioButton.Minor
                     width: 30; height: 28; text: "×"
-                    Accessible.name: "Закрыть"
+                    Accessible.name: qsTr("Закрыть")
                     onClicked: sheet.close()
                 }
             }
         }
     }
-    function layerContext(index, item) {
-        if (studio.selected!==index && !studio.selection.includes(index)) studio.select(index)
-        else if (studio.selected!==index) studio.mark(index,false,true)
-        layerTools.openFor(item)
+    function layerContext(index, item, at) {
+        layerTools.openFor(item, index, at)
     }
     Popup {
         id: expandedLayers
@@ -654,7 +709,7 @@ Item {
         }
         onOpened: expandedStack.showSelected()
         onClosed: if (expandLayerKey.visible) expandLayerKey.forceActiveFocus(Qt.PopupFocusReason)
-        background: Rectangle { radius: 8; color: "#fffaf4"; border.color: "#c78a9c" }
+        background: Rectangle { radius: 8; color: Night.color((typeof win !== "undefined" && win.night === true), "#fffaf4", "surface"); border.color: Night.color((typeof win !== "undefined" && win.night === true), "#c78a9c", "edge") }
         contentItem: Column {
             id: layerBrowser
             objectName: "expandedLayerBrowser"
@@ -663,13 +718,13 @@ Item {
                 width: parent.width
                 Note {
                     Layout.fillWidth: true; height: 28
-                    text: "Слои · " + slide.layers.length
+                    text: qsTr("Слои · ") + slide.layers.length
                     font.family: serif; font.bold: true; font.pixelSize: 17; color: wine
                 }
                 StudioButton {
                     kind: StudioButton.Minor
                     Layout.preferredWidth: 29; Layout.preferredHeight: 28
-                    objectName: "closeLayerBrowser"; text: "×"; Accessible.name: "Закрыть список слоёв"
+                    objectName: "closeLayerBrowser"; text: "×"; Accessible.name: qsTr("Закрыть список слоёв")
                     onClicked: expandedLayers.close()
                 }
             }
@@ -682,92 +737,145 @@ Item {
                 onChoose: (i, extend) => extend ? studio.mark(i,true) : studio.select(i)
                 onEye: i => studio.toggleLayerAt(i)
                 onRearrange: (from,to) => studio.reorderLayer(from,to)
-                onContext: (i,item) => editor.layerContext(i,item)
+                onContext: (i,item,at) => editor.layerContext(i,item,at)
             }
             Note {
                 width: parent.width; height: 15
-                text: "Верхний слой спереди  ·  Shift + клик для группы"
-                font.pixelSize: 10; color: "#775362"
+                text: qsTr("Верхний слой спереди  ·  Shift + клик для группы")
+                font.pixelSize: 10; color: Night.color((typeof win !== "undefined" && win.night === true), "#775362", "ink")
                 elide: Text.ElideRight
             }
         }
     }
     Popup {
         id: layerTools
+        objectName: "layerCommandsMenu"
         parent: Overlay.overlay
-        property Item origin: layerMenuKey
-        function openFor(item) {
-            origin = item || layerMenuKey
+        z: expandedLayers.z + 1
+        property Item origin
+        property point at
+        property bool bulk: true
+        function openFor(item, index, localPoint) {
+            origin = item
+            at = item.mapToItem(parent, localPoint.x, localPoint.y)
+            bulk = index < 0
+            if (!bulk) studio.select(index)
             open()
         }
         padding: 8
-        width: 218
+        width: Math.min(232, parent.width - 16)
         height: layerMenuBody.implicitHeight+2*padding
-        x: expandedLayers.visible ? Math.max(8,expandedLayers.x-width-8)
-                                  : Math.max(8, parent.width-editor.rightSize-width-14)
-        y: Math.max(8,Math.min(parent.height-height-8, origin ?
-                origin.mapToItem(parent,0,origin.height/2).y-16 : 12))
+        x: Math.max(8, Math.min(parent.width-width-8,
+                     at.x + width + 5 <= parent.width-8 ? at.x+5 : at.x-width-5))
+        y: Math.max(8, Math.min(parent.height-height-8,
+                     at.y + height + 5 <= parent.height-8 ? at.y+5 : at.y-height-5))
         modal: true; dim: false; focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onClosed: if (origin && origin.visible) origin.forceActiveFocus(Qt.PopupFocusReason)
-        background: Rectangle { radius: 7; color: "#fffaf4"; border.color: "#c78a9c" }
+        background: Rectangle { radius: 7; color: Night.color((typeof win !== "undefined" && win.night === true), "#fffaf4", "surface"); border.color: Night.color((typeof win !== "undefined" && win.night === true), "#c78a9c", "edge") }
         contentItem: Column {
             id: layerMenuBody
-            objectName: "compactLayerCommands"
             spacing: 2
-            Note {
-                width: parent.width; height: 20; leftPadding: 8
-                text: "СЛОЙ"; font.bold: true; font.pixelSize: 10; font.letterSpacing: .7
-                color: "#87586b"
-            }
-            Row {
-                width: parent.width; spacing: 4
-                LayerAction {
-                    objectName: "layerForward"; width: (parent.width-4)/2
-                    text: "↑  Выше"; enabled: studio.selected < slide.layers.length-1
-                    onClicked: studio.action("shiftLayer",1)
+            Column {
+                objectName: "bulkLayerCommands"
+                width: parent.width
+                visible: layerTools.bulk
+                spacing: 2
+                Note {
+                    width: parent.width; height: 20; leftPadding: 8
+                    text: qsTr("ВСЕ СЛОИ"); font.bold: true; font.pixelSize: 10; font.letterSpacing: .7
+                    color: win.skin("#87586b", "ink")
                 }
                 LayerAction {
-                    objectName: "layerBackward"; width: (parent.width-4)/2
-                    text: "↓  Ниже"; enabled: studio.selected > 0
-                    onClicked: studio.action("shiftLayer",-1)
+                    objectName: "hideAllLayers"; text: qsTr("Скрыть все слои")
+                    enabled: slide.layers.some(layer => !layer.hidden)
+                    onClicked: { layerTools.close(); studio.setAllLayersHidden(true) }
+                }
+                LayerAction {
+                    objectName: "showAllLayers"; text: qsTr("Показать все слои")
+                    enabled: slide.layers.some(layer => !!layer.hidden)
+                    onClicked: { layerTools.close(); studio.setAllLayersHidden(false) }
+                }
+                LayerAction {
+                    objectName: "selectAllLayers"; text: qsTr("Выбрать все видимые слои")
+                    enabled: slide.layers.some(layer => !layer.hidden && String(layer.text || "").trim() !== "")
+                    onClicked: { layerTools.close(); studio.selectVisibleLayers() }
+                }
+                Rectangle { width: parent.width; height: 1; color: win.skin("#ecd4cf", "surface") }
+                LayerAction {
+                    objectName: "copyLayerGroup"; text: qsTr("Копировать выбранные")
+                    enabled: editor.groupSelected
+                    onClicked: editor.transferLayers("copy")
+                }
+                LayerAction {
+                    objectName: "cutLayerGroup"; text: qsTr("Вырезать выбранные")
+                    enabled: editor.groupSelected
+                    onClicked: editor.transferLayers("cut")
+                }
+                LayerAction {
+                    objectName: "pasteLayers"; text: qsTr("Вставить слои")
+                    enabled: studio.canPaste
+                    onClicked: editor.transferLayers("paste")
                 }
             }
-            LayerAction {
-                objectName: "layerDuplicate"; text: "Дублировать слой"
-                enabled: slide.layers.length>0
-                onClicked: studio.action("duplicateLayer")
-            }
-            LayerAction {
-                objectName: "layerHide"; text: activeLayer.hidden ? "Показать слой" : "Скрыть слой"
-                enabled: slide.layers.length>0
-                onClicked: studio.action("toggleLayer")
-            }
-            Rectangle { width: parent.width; height: 1; color: "#ecd4cf" }
-            Note {
-                width: parent.width; height: 20; leftPadding: 8
-                text: "ПЕРЕНОС"; font.bold: true; font.pixelSize: 10; font.letterSpacing: .7
-                color: "#87586b"
-            }
-            LayerAction { objectName: "cutLayers"; text: "Вырезать"; enabled: !!activeLayer.text; onClicked: editor.transferLayers("cut") }
-            LayerAction { objectName: "copyLayers"; text: "Копировать"; enabled: !!activeLayer.text; onClicked: editor.transferLayers("copy") }
-            LayerAction { objectName: "pasteLayers"; text: "Вставить"; enabled: studio.canPaste; onClicked: editor.transferLayers("paste") }
-            LayerAction {
-                objectName: "compactSaveText"; text: "В заготовки"
-                enabled: !!String(activeLayer.text || "").trim()
-                onClicked: { studio.action("saveText"); layerTools.close() }
-            }
-            Rectangle { width: parent.width; height: 1; color: "#ecd4cf" }
-            LayerAction {
-                objectName: "removeLayer"; text: "Удалить слой"; destructive: true
-                enabled: slide.layers.length>1
-                onClicked: { studio.action("remove"); layerTools.close() }
+            Column {
+                objectName: "compactLayerCommands"
+                visible: !layerTools.bulk
+                width: parent.width
+                spacing: 2
+                Note {
+                    width: parent.width; height: 20; leftPadding: 8
+                    text: qsTr("СЛОЙ"); font.bold: true; font.pixelSize: 10; font.letterSpacing: .7
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#87586b", "ink")
+                }
+                Row {
+                    width: parent.width; spacing: 4
+                    LayerAction {
+                        objectName: "layerForward"; width: (parent.width-4)/2
+                        text: qsTr("↑  Выше"); enabled: studio.selected < slide.layers.length-1
+                        onClicked: { layerTools.close(); studio.action("shiftLayer",1) }
+                    }
+                    LayerAction {
+                        objectName: "layerBackward"; width: (parent.width-4)/2
+                        text: qsTr("↓  Ниже"); enabled: studio.selected > 0
+                        onClicked: { layerTools.close(); studio.action("shiftLayer",-1) }
+                    }
+                }
+                LayerAction {
+                    objectName: "layerDuplicate"; text: qsTr("Дублировать слой")
+                    enabled: slide.layers.length>0
+                    onClicked: { layerTools.close(); studio.action("duplicateLayer") }
+                }
+                LayerAction {
+                    objectName: "layerHide"; text: activeLayer.hidden ? qsTr("Показать слой") : qsTr("Скрыть слой")
+                    enabled: slide.layers.length>0
+                    onClicked: { layerTools.close(); studio.action("toggleLayer") }
+                }
+                Rectangle { width: parent.width; height: 1; color: Night.color((typeof win !== "undefined" && win.night === true), "#ecd4cf", "surface") }
+                Note {
+                    width: parent.width; height: 20; leftPadding: 8
+                    text: qsTr("ПЕРЕНОС"); font.bold: true; font.pixelSize: 10; font.letterSpacing: .7
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#87586b", "ink")
+                }
+                LayerAction { objectName: "cutLayers"; text: qsTr("Вырезать"); enabled: !!activeLayer.text; onClicked: editor.transferLayers("cut") }
+                LayerAction { objectName: "copyLayers"; text: qsTr("Копировать"); enabled: !!activeLayer.text; onClicked: editor.transferLayers("copy") }
+                LayerAction {
+                    objectName: "compactSaveText"; text: qsTr("В заготовки")
+                    enabled: !!String(activeLayer.text || "").trim()
+                    onClicked: { studio.action("saveText"); layerTools.close() }
+                }
+                Rectangle { width: parent.width; height: 1; color: Night.color((typeof win !== "undefined" && win.night === true), "#ecd4cf", "surface") }
+                LayerAction {
+                    objectName: "removeLayer"; text: qsTr("Удалить слой"); destructive: true
+                    enabled: slide.layers.length>1
+                    onClicked: { studio.action("remove"); layerTools.close() }
+                }
             }
         }
     }
     InspectorFlyout {
         id: placementTools
-        heading: "Размер и положение"
+        heading: qsTr("Размер и положение")
         trigger: placementMenuKey
         PlacementCommands { width: parent.width; objectName: "compactPlacementCommands" }
     }
@@ -797,6 +905,7 @@ Item {
         }
     }
     FontPicker {
+        motion: editor.motion
         id: fontPicker
         activeFont: activeLayer.fontId || (activeLayer.serif ? "builtin-serif" : "builtin-sans")
         onBuiltInChosen: function(useSerif) {
@@ -804,70 +913,15 @@ Item {
             studio.apply({ fontId: "", serif: useSerif })
         }
     }
-    Dialog {
+    RewriteDialog {
         id: ai
         parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(540, editor.width-36)
-        modal: true
-        padding: 18
-        title: "Переписать текст"
-        property string before: ""
-        property int layer: -1
-        function begin() {
-            before=String(activeLayer.text || "")
-            layer=studio.selected
-            draftRewrite.text=before
-            open()
-        }
-        onOpened: draftRewrite.forceActiveFocus()
-        background: Rectangle { color: "#fff3eb"; border.color: "#b76c84"; border.width: 2; radius: 12 }
-        header: Rectangle {
-            height: 52; color: "#533044"; radius: 10
-            Note { anchors.fill: parent; anchors.leftMargin: 18; text: ai.title; color: cream; font.family: serif; font.pixelSize: 23; font.bold: true }
-        }
-        contentItem: ColumnLayout {
-            spacing: 10
-            Note {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: "Сделайте новую версию рядом с исходной. Автоматический ИИ-рерайт не подключён: встроенный режим работает офлайн и никуда не отправляет текст."
-            }
-            Note { text: "ИСХОДНИК"; color: wine; font.bold: true; font.pixelSize: 11 }
-            ScrollView {
-                Layout.fillWidth: true
-                Layout.preferredHeight: editor.height < 630 ? 48 : 70
-                TextArea {
-                    text: ai.before
-                    textFormat: TextEdit.PlainText
-                    readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
-                    color: "#674153"
-                    background: Rectangle { color: "#f5e1dc"; radius: 6 }
-                }
-            }
-            Note { text: "НОВАЯ ВЕРСИЯ"; color: wine; font.bold: true; font.pixelSize: 11 }
-            ScrollView {
-                Layout.fillWidth: true
-                Layout.preferredHeight: editor.height < 630 ? 75 : 110
-                TextArea {
-                    id: draftRewrite
-                    objectName: "rewriteDraft"
-                    textFormat: TextEdit.PlainText
-                    selectByMouse: true; wrapMode: TextEdit.Wrap
-                    color: wine
-                    background: Rectangle { color: "#fffaf6"; border.color: draftRewrite.activeFocus ? berry : line; radius: 6 }
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                StudioButton { text: "Отмена"; onClicked: ai.close() }
-                Item { Layout.fillWidth: true }
-                StudioButton {
-                    text: "Применить к слою"; objectName: "rewriteApply"; kind: StudioButton.Primary
-                    enabled: draftRewrite.text !== ai.before && draftRewrite.text.trim().length > 0 && studio.selected === ai.layer
-                    onClicked: { editor.edit("text", draftRewrite.text); editor.sync(); ai.close() }
-                }
-            }
+        sameLayer: ai.layerIndex >= 0 && studio.selected === ai.layerIndex && win.pos === ai.slideIndex
+            && String(win.activeLayer.text || "") === ai.original
+        onApplyText: function(text) {
+            if (!ai.sameLayer) return
+            editor.edit("text", text)
+            editor.sync()
         }
     }
     Shortcut {
@@ -942,6 +996,128 @@ Item {
         }
     }
 
+    Window {
+        id: captionWindow
+        objectName: "floatingCaptionWindow"
+        property bool positioned: false
+        transientParent: win
+        flags: Qt.Tool | Qt.WindowTitleHint | Qt.WindowCloseButtonHint | Qt.WindowSystemMenuHint
+        title: qsTr("Содержание слоя")
+        width: 406; height: 296
+        minimumWidth: 250; minimumHeight: 180
+        color: wine
+        visible: editor.visible && editor.captionDetached && !editor.stealth && !editor.previewing
+        onClosing: event => {
+            event.accepted = false
+            editor.dockCaption()
+        }
+        FocusScope {
+            anchors.fill: parent
+            Rectangle {
+                anchors.fill: parent
+                color: win.skin("#fff4ed", "surface")
+                border.color: win.skin("#ce8799", "edge")
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 7
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Note {
+                            Layout.fillWidth: true
+                            text: qsTr("СОДЕРЖАНИЕ")
+                            font.bold: true; font.letterSpacing: .9; font.pixelSize: 11
+                            color: win.skin("#74354e", "ink")
+                        }
+                        StudioButton {
+                            objectName: "dockCaption"
+                            kind: StudioButton.Minor
+                            text: qsTr("Вернуть в панель")
+                            onClicked: editor.dockCaption()
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: 1
+                        color: win.skin("#dfbeb7", "edge")
+                    }
+                    Item { id: floatingCaptionBody; Layout.fillWidth: true; Layout.fillHeight: true }
+                }
+            }
+        }
+    }
+    Flickable {
+        id: captionScroll
+        objectName: "captionViewport"
+        parent: editor.captionDetached ? floatingCaptionBody : dockedCaption
+        anchors.fill: parent
+        clip: true
+        contentWidth: width
+        contentHeight: input.height
+        function keepCaretInView() {
+            if (!input.activeFocus) return
+            const caret = input.cursorRectangle
+            if (caret.y < contentY + 3)
+                contentY = Math.max(0, caret.y - 3)
+            else if (caret.y + caret.height > contentY + height - 3)
+                contentY = Math.min(Math.max(0, contentHeight - height),
+                                    caret.y + caret.height - height + 3)
+        }
+        Rectangle {
+            parent: captionScroll
+            visible: editor.captionDetached
+            anchors.fill: parent
+            z: -1
+            radius: 5
+            color: win.skin("#fffdfb", "surface")
+            border.width: input.activeFocus ? 2 : 1
+            border.color: input.activeFocus ? win.skin("#aa254e", "edge") : line
+        }
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { objectName: "captionVerticalScroll"; policy: ScrollBar.AsNeeded }
+        TextArea {
+            id: input
+            width: captionScroll.width
+            height: Math.max(captionScroll.height, Math.ceil(contentHeight + topPadding + bottomPadding))
+            onCursorRectangleChanged: captionScroll.keepCaretInView()
+            rightPadding: 16
+            objectName: "caption"
+            placeholderText: qsTr("Пишите здесь — текст появится на слайде")
+            Accessible.name: qsTr("Изменить текст активного слоя")
+            wrapMode: TextEdit.Wrap
+            selectByMouse: true
+            font.pixelSize: 16
+            color: wine
+            Keys.onPressed: event => {
+                if (!editor.canvasShortcuts || input.inputMethodComposing) return
+                if (event.key === Qt.Key_F9 && event.modifiers === Qt.NoModifier) {
+                    editor.toggleEditorFocusMode()
+                    event.accepted = true
+                    return
+                }
+                if ((event.key === Qt.Key_Tab && event.modifiers === Qt.NoModifier) ||
+                    event.key === Qt.Key_Backtab ||
+                    (event.key === Qt.Key_Tab && event.modifiers === Qt.ShiftModifier)) {
+                    const forward = event.key === Qt.Key_Tab && event.modifiers === Qt.NoModifier
+                    const next = input.nextItemInFocusChain(forward)
+                    if (next && next !== input) next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+                    event.accepted = true
+                    return
+                }
+                const redo = event.matches(StandardKey.Redo) ||
+                    (event.key === Qt.Key_Z && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier))
+                if (redo || event.matches(StandardKey.Undo)) {
+                    editor.keyboardHistory(redo ? "redo" : "undo")
+                    event.accepted = true
+                }
+            }
+            onActiveFocusChanged: studio.splitHistory()
+            onTextChanged: if (!editor.syncing && activeFocus && text !== activeLayer.text)
+                edit("text", text)
+            background: null
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
@@ -956,8 +1132,8 @@ Item {
             Layout.preferredWidth: editor.leftSize
             Layout.maximumWidth: editor.leftSize
             Layout.fillHeight: true
-            color: "#fff6ee"
-            border.color: "#e5bfc3"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#fff6ee", "surface")
+            border.color: Night.color((typeof win !== "undefined" && win.night === true), "#e5bfc3", "edge")
             ColumnLayout {
                 anchors.right: parent.right
                 anchors.rightMargin: 15
@@ -967,10 +1143,10 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    Rectangle { width: 9; height: 9; rotation:45; color: berry; border.color: "#ad7d5a" }
+                    Rectangle { width: 9; height: 9; rotation:45; color: berry; border.color: Night.color((typeof win !== "undefined" && win.night === true), "#ad7d5a", "edge") }
                     Note {
                         Layout.fillWidth: true
-                        text: "Материалы"
+                        text: qsTr("Материалы")
                         font.family: serif
                         font.bold: true
                         font.pixelSize: leftTight ? 12 : compact ? 19 : 22
@@ -981,10 +1157,10 @@ Item {
                     visible: !leftTight
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: texts ? "Добавьте текст отдельным слоем или замените выделенный." :
-                                  "Выберите фон. Текст и его положение не изменятся."
+                    text: texts ? qsTr("Добавьте текст отдельным слоем или замените выделенный.") :
+                                  qsTr("Выберите фон. Текст и его положение не изменятся.")
                     font.pixelSize: 12
-                    color: "#7a4d5e"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#7a4d5e", "ink")
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -992,14 +1168,14 @@ Item {
                     StudioButton {
                         Layout.fillWidth: true
                         objectName: "backgroundMaterials"
-                        text: leftTight ? "Фоны" : "Фоны  " + bg.length
+                        text: leftTight ? qsTr("Фоны") : qsTr("Фоны  ") + bg.length
                         selected: !texts
                         onClicked: texts = false
                     }
                     StudioButton {
                         Layout.fillWidth: true
                         objectName: "textMaterials"
-                        text: leftTight ? "Текст" : "Тексты  " + drafts.length
+                        text: leftTight ? qsTr("Текст") : qsTr("Тексты  ") + drafts.length
                         selected: texts
                         onClicked: texts = true
                     }
@@ -1015,7 +1191,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 31
                         text: texts ? textQuery : backgroundQuery
-                        placeholderText: texts ? "Найти текст…" : "Найти фон…"
+                        placeholderText: texts ? qsTr("Найти текст…") : qsTr("Найти фон…")
                         font.pixelSize: 12
                         color: wine
                         leftPadding: 8
@@ -1025,7 +1201,7 @@ Item {
                             else backgroundQuery = text
                         }
                         background: Rectangle {
-                            color: "#fffaf7"
+                            color: Night.color((typeof win !== "undefined" && win.night === true), "#fffaf7", "surface")
                             radius: 5
                             border.color: materialSearch.activeFocus ? wine : line
                         }
@@ -1036,7 +1212,7 @@ Item {
                         implicitWidth: 29
                         objectName: "clearMaterialSearch"
                         visible: materialSearch.text !== ""
-                        Accessible.name: "Очистить поиск"
+                        Accessible.name: qsTr("Очистить поиск")
                         onClicked: {
                             if (texts) textQuery = ""
                             else backgroundQuery = ""
@@ -1049,9 +1225,9 @@ Item {
                     visible: texts ? !visibleTexts.length : !visibleBackgrounds.length
                     Layout.fillWidth: true
                     implicitHeight: emptyBody.implicitHeight + 20
-                    color: "#f7e9e3"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#f7e9e3", "surface")
                     radius: 7
-                    border.color: "#eaccc7"
+                    border.color: Night.color((typeof win !== "undefined" && win.night === true), "#eaccc7", "edge")
                     Column {
                         id: emptyBody
                         x: 10
@@ -1060,8 +1236,8 @@ Item {
                         spacing: 5
                         Note {
                             width: parent.width
-                            text: (texts ? drafts.length : bg.length) ? "Ничего не найдено" :
-                                  (texts ? "Текстов пока нет" : "Фонов пока нет")
+                            text: (texts ? drafts.length : bg.length) ? qsTr("Ничего не найдено") :
+                                  (texts ? qsTr("Текстов пока нет") : qsTr("Фонов пока нет"))
                             font.bold: true
                             color: wine
                         }
@@ -1069,10 +1245,10 @@ Item {
                             width: parent.width
                             wrapMode: Text.Wrap
                             font.pixelSize: 12
-                            color: "#75495f"
-                            text: (texts ? drafts.length : bg.length) ? "Проверьте запрос или очистите поиск." :
-                                (texts ? "Перенесите слой в материалы или извлеките текст с изображения." :
-                                         "Добавьте изображения через импорт.")
+                            color: Night.color((typeof win !== "undefined" && win.night === true), "#75495f", "ink")
+                            text: (texts ? drafts.length : bg.length) ? qsTr("Проверьте запрос или очистите поиск.") :
+                                (texts ? qsTr("Перенесите слой в материалы или извлеките текст с изображения.") :
+                                         qsTr("Добавьте изображения через импорт."))
                         }
                     }
                 }
@@ -1092,10 +1268,10 @@ Item {
                         readonly property bool inUse: modelData.record.file === slide.image.file
                         width: photos.cellWidth - 7
                         height: photos.cellHeight - 7
-                        color: cream
+                        color: paper
                         radius: 5
                         border.width: 2
-                        border.color: inUse ? berry : tileHit.containsMouse ? "#be7c8b" : line
+                        border.color: inUse ? berry : tileHit.containsMouse ? win.skin("#be7c8b", "edge") : line
                         Image {
                             anchors.fill: parent
                             anchors.margins: 4
@@ -1126,14 +1302,14 @@ Item {
                             anchors.margins: 3
                             height: 18
                             radius: 3
-                            color: materialTile.inUse ? "#982744" : "#f7e8e4"
+                            color: materialTile.inUse ? Night.color((typeof win !== "undefined" && win.night === true), "#982744", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#f7e8e4", "surface")
                             Note {
                                 id: nameLabel
                                 anchors.fill: parent
                                 anchors.leftMargin: 4
                                 anchors.rightMargin: 4
                                 font.pixelSize: 10
-                                color: materialTile.inUse ? "#fff6ee" : "#67394e"
+                                color: materialTile.inUse ? Night.color((typeof win !== "undefined" && win.night === true), "#fff6ee", "ink") : Night.color((typeof win !== "undefined" && win.night === true), "#67394e", "ink")
                                 text: backgroundName(modelData.record, modelData.originalIndex)
                             }
                         }
@@ -1152,10 +1328,10 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 9
-                                color: "#982744"
+                                color: Night.color((typeof win !== "undefined" && win.night === true), "#982744", "surface")
                                 z: -1
                             }
-                            Accessible.name: "Текущий фон слайда"
+                            Accessible.name: qsTr("Текущий фон слайда")
                         }
                         StudioButton {
                             anchors.right: parent.right
@@ -1163,10 +1339,10 @@ Item {
                             text: "×"
                             implicitHeight: 22
                             implicitWidth: 22
-                            Accessible.name: "Убрать фон из материалов"
+                            Accessible.name: qsTr("Убрать фон из материалов")
                             onClicked: studio.action("assets", modelData.originalIndex)
                             ToolTip.visible: hovered
-                            ToolTip.text: "Убрать из заготовок"
+                            ToolTip.text: qsTr("Убрать из заготовок")
                         }
                     }
                 }
@@ -1180,7 +1356,7 @@ Item {
                     spacing: 7
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     delegate: Rectangle {
-                        color: "#fffaf7"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#fffaf7", "surface")
                         border.color: line
                         radius: 5
                         width: textDrafts.width - 6
@@ -1202,7 +1378,7 @@ Item {
                                     text: "×"
                                     implicitWidth: 24
                                     implicitHeight: 22
-                                    Accessible.name: "Удалить текст из материалов"
+                                    Accessible.name: qsTr("Удалить текст из материалов")
                                     onClicked: studio.action("texts", modelData.originalIndex)
                                 }
                             }
@@ -1224,7 +1400,7 @@ Item {
                                     rightPadding: 2
                                     Layout.preferredWidth: 0
                                     objectName: "draftAdd" + modelData.originalIndex
-                                    text: "＋ Слой"
+                                    text: qsTr("＋ Слой")
                                     onClicked: {
                                         studio.action("addDraft", modelData.originalIndex)
                                         mode = 0
@@ -1237,7 +1413,7 @@ Item {
                                     rightPadding: 2
                                     Layout.preferredWidth: 0
                                     objectName: "draftReplace" + modelData.originalIndex
-                                    text: "Заменить"
+                                    text: qsTr("Заменить")
                                     onClicked: {
                                         studio.action("paste", modelData.originalIndex)
                                         mode = 0
@@ -1251,7 +1427,7 @@ Item {
                     kind: StudioButton.Import
                     Layout.fillWidth: true
                     objectName: "extra"
-                    text: compact || leftTight ? "＋ Импорт" : "＋ Добавить материалы"
+                    text: compact || leftTight ? qsTr("＋ Импорт") : qsTr("＋ Добавить материалы")
                     onClicked: win.beginImport()
                 }
             }
@@ -1259,10 +1435,18 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: "#352834"
+            objectName: "editorCanvasSurround"
+            readonly property bool nightSurface: win.night
+            readonly property color topTone: nightSurface ? win.skin("#302630","surface") : "#f9eeea"
+            readonly property color bottomTone: nightSurface ? win.skin("#40303d","surface") : "#f1dfdc"
+            readonly property color markerTone: nightSurface ? win.skin("#98758a","surface") : "#b68b95"
+            readonly property color dividerTone: nightSurface ? win.skin("#614959","surface") : "#dcc1c2"
+            readonly property color textTone: nightSurface ? win.skin("#ebced9","ink") : "#72475d"
+            id: canvasSurround
+            color: topTone
             gradient: Gradient {
-                GradientStop { position: 0; color: "#302630" }
-                GradientStop { position: 1; color: "#40303d" }
+                GradientStop { position: 0; color: canvasSurround.topTone }
+                GradientStop { position: 1; color: canvasSurround.bottomTone }
             }
             Item {
                 anchors.fill: parent
@@ -1281,13 +1465,13 @@ Item {
                             width: 14; height: 1
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: parent.lower ? 15 : 3
-                            color: "#98758a"
+                            color: canvasSurround.markerTone
                         }
                         Rectangle {
                             width: 1; height: 14
                             anchors.verticalCenter: parent.verticalCenter
                             x: parent.onRightEdge ? 15 : 3
-                            color: "#98758a"
+                            color: canvasSurround.markerTone
                         }
                     }
                 }
@@ -1298,7 +1482,7 @@ Item {
                 y: 46
                 width: parent.width - 26
                 height: 1
-                color: "#614959"
+                color: canvasSurround.dividerTone
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -1308,42 +1492,47 @@ Item {
                 y: editor.toolMargin-51
                 spacing: 4
                 StudioButton {
+                    lightStage: !canvasSurround.nightSurface
                     kind: StudioButton.Mode
                     objectName: "textMode"
-                    text: "Текст"
+                    text: qsTr("Текст")
                     selected: mode === 0
                     onClicked: mode = 0
                 }
                 StudioButton {
+                    lightStage: !canvasSurround.nightSurface
                     kind: StudioButton.Mode
                     objectName: "backgroundMode"
-                    text: "Фон"
+                    text: qsTr("Фон")
                     selected: mode === 1
                     onClicked: mode = 1
                 }
                 StudioButton {
+                    lightStage: !canvasSurround.nightSurface
                     kind: StudioButton.Mode
                     objectName: "ocrMode"
-                    text: "Область OCR"
+                    text: qsTr("Область OCR")
                     selected: mode === 2
                     onClicked: mode = 2
                 }
                 Item {
                     width: 13
                     height: 35
-                    Rectangle { anchors.centerIn: parent; width: 1; height: 19; color: "#775969" }
+                    Rectangle { anchors.centerIn: parent; width: 1; height: 19; color: canvasSurround.nightSurface ? win.skin("#775969","surface") : canvasSurround.dividerTone }
                 }
                 StudioButton {
+                    lightStage: !canvasSurround.nightSurface
                     kind: StudioButton.Toggle
-                    text: "Сетка"
+                    text: qsTr("Сетка")
                     enabled: mode !== 2
                     selected: grid && mode !== 2
                     onClicked: grid = !grid
                 }
                 StudioButton {
+                    lightStage: !canvasSurround.nightSurface
                     kind: StudioButton.Toggle
                     id: snap
-                    text: "Привязка"
+                    text: qsTr("Привязка")
                     enabled: mode !== 2
                     checkable: true
                     checked: true
@@ -1377,47 +1566,51 @@ Item {
                 spacing: 4
                 Note {
                     height: 26
-                    color: "#ebced9"
+                    color: canvasSurround.textTone
                     font.pixelSize: 12
-                    text: compact ? "Вид" : "Просмотр"
+                    text: compact ? qsTr("Вид") : qsTr("Просмотр")
                 }
                 StudioButton {
+                    lightStage: !canvasSurround.nightSurface
                     kind: StudioButton.Header
                     objectName: "viewOut"; text: "−"; width: 32; height: 26
                     enabled: view.factor>1
-                    Accessible.name: "Уменьшить просмотр"
+                    Accessible.name: qsTr("Уменьшить просмотр")
                     onClicked: view.change(view.factor/1.4)
                 }
                 Note {
                     height: 26; width: 47
                     horizontalAlignment: Text.AlignHCenter
-                    color: cream
+                    color: canvasSurround.nightSurface ? cream : canvasSurround.textTone
                     font.pixelSize: 13
                     text: Math.round(view.factor*100)+"%"
                 }
                 StudioButton {
+                    lightStage: !canvasSurround.nightSurface
                     kind: StudioButton.Header
                     objectName: "viewIn"; text: "+"; width: 32; height: 26
                     enabled: view.factor<6
-                    Accessible.name: "Увеличить просмотр"
+                    Accessible.name: qsTr("Увеличить просмотр")
                     onClicked: view.change(view.factor*1.4)
                 }
                 StudioButton {
+                    lightStage: !canvasSurround.nightSurface
                     kind: StudioButton.Header
-                    objectName: "fit"; text: "Вписать"; height: 26
+                    objectName: "fit"; text: qsTr("Вписать"); height: 26
                     onClicked: view.fit()
                 }
                 StudioButton {
+                    lightStage: !canvasSurround.nightSurface
                     kind: StudioButton.Mode
-                    objectName: "hand"; text: "Рука"; height: 26
+                    objectName: "hand"; text: qsTr("Рука"); height: 26
                     enabled: view.factor>1
                     selected: view.hand
                     ToolTip.visible: hovered
-                    ToolTip.text: "Перемещайте вид мышью или зажмите среднюю кнопку"
+                    ToolTip.text: qsTr("Перемещайте вид мышью или зажмите среднюю кнопку")
                     onClicked: view.hand=!view.hand
                 }
                 Note {
-                    height: 26; color: "#ebced9"; font.pixelSize: 12
+                    height: 26; color: canvasSurround.textTone; font.pixelSize: 12
                     text: "  "+slide.image.w+" × "+slide.image.h
                 }
             }
@@ -1464,7 +1657,7 @@ Item {
                 id: page
                 objectName: "page"
                 activeFocusOnTab: true
-                Accessible.name: "Холст слайда"
+                Accessible.name: qsTr("Холст слайда")
                 function nudge(event) {
                     if (editor.minimal && event.key===Qt.Key_Escape) { toggleStealth(); event.accepted=true;return }
                     if (previewing) {
@@ -1496,7 +1689,7 @@ Item {
                 x: (view.width-width)/2+view.bound(view.panX,width,view.width)
                 y: (view.height-height)/2+view.bound(view.panY,height,view.height)
                 clip: true
-                Rectangle { anchors.fill: parent; color: "#f7e7db" }
+                Rectangle { anchors.fill: parent; color: win.skin("#f7e7db", "surface") }
                 Image {
                     width: page.width * (mode === 2 ? 1 : slide.zoom)
                     height: page.height * (mode === 2 ? 1 : slide.zoom)
@@ -1528,13 +1721,13 @@ Item {
                             x: (index + 1) * parent.width / 10
                             width: 1
                             height: parent.height
-                            color: "#779d495d"
+                            color: Night.color((typeof win !== "undefined" && win.night === true), "#779d495d", "surface")
                         }
                         Rectangle {
                             y: (index + 1) * parent.height / 10
                             height: 1
                             width: parent.width
-                            color: "#779d495d"
+                            color: Night.color((typeof win !== "undefined" && win.night === true), "#779d495d", "surface")
                         }
                     }
                 }
@@ -1559,8 +1752,8 @@ Item {
                         y: modelData.y * page.height / slide.image.h
                         width: modelData.w * page.width / slide.image.w
                         height: modelData.h * page.height / slide.image.h
-                        color: "#22ffda99"
-                        border.color: "#e4a957"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#22ffda99", "surface")
+                        border.color: Night.color((typeof win !== "undefined" && win.night === true), "#e4a957", "edge")
                         MouseArea {
                             anchors.fill: parent
                             onClicked: crop = Qt.rect((parent.x - 2) / page.width, (parent.y - 2) / page.height, (parent.width + 4) / page.width, (parent.height + 4) / page.height)
@@ -1573,7 +1766,7 @@ Item {
                     y: crop.y * page.height
                     width: crop.width * page.width
                     height: crop.height * page.height
-                    color: "#29c62052"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#29c62052", "surface")
                     border.color: berry
                     border.width: 2
                 }
@@ -1586,8 +1779,8 @@ Item {
                         }
                         x: frame.x*page.width; y: frame.y*page.height
                         width: frame.width*page.width; height: frame.height*page.height
-                        border.color: "#bc1d52"; border.width: 2
-                        color: "#16dc2154"
+                        border.color: Night.color((typeof win !== "undefined" && win.night === true), "#bc1d52", "edge"); border.width: 2
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#16dc2154", "surface")
                     }
                 }
                 Rectangle {
@@ -1603,14 +1796,14 @@ Item {
                     height: selectedFrame.height * page.height
                     visible: !previewing && mode === 0 && width > 0 && height > 0 && (page.activeFocus || gx >= 0 || gy >= 0)
                     color: "transparent"
-                    border.color: "#c82250"
+                    border.color: Night.color((typeof win !== "undefined" && win.night === true), "#c82250", "edge")
                     border.width: 1
                     Rectangle {
                         width: parent.width - 2
                         height: parent.height - 2
                         anchors.centerIn: parent
                         color: "transparent"
-                        border.color: "#fff2e9"
+                        border.color: Night.color((typeof win !== "undefined" && win.night === true), "#fff2e9", "edge")
                         border.width: 1
                     }
                 }
@@ -1673,14 +1866,6 @@ Item {
                     cursorShape: mode === 2 ? Qt.CrossCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 }
             }
-                StudioButton {
-                    objectName: "startText"
-                    visible: mode===0 && !previewing && !activeLayer.text && !input.activeFocus && !view.hand
-                    anchors.centerIn: parent
-                    kind: StudioButton.Primary
-                    text: "＋  Ввести текст"
-                    onClicked: editor.editText()
-                }
                 MouseArea {
                     anchors.fill: parent
                     id: panGesture
@@ -1710,8 +1895,8 @@ Item {
             Layout.preferredWidth: editor.rightSize
             Layout.maximumWidth: editor.rightSize
             Layout.fillHeight: true
-            color: "#fff6ee"
-            border.color: "#e5bfc3"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#fff6ee", "surface")
+            border.color: Night.color((typeof win !== "undefined" && win.night === true), "#e5bfc3", "edge")
             // Artwork stays on the paper, not on the scrolling tools.
             Image {
                 objectName: "inspectorTeaPattern"
@@ -1719,8 +1904,8 @@ Item {
                 anchors.bottom: parent.bottom
                 width: Math.min(parent.width, 270)
                 height: width * (196 / 270)
-                source: "InspectorTea.svg"
-                opacity: .76
+                source: win.night ? "InspectorTeaNight.svg" : "InspectorTea.svg"
+                opacity: win.night ? .54 : .76
                 fillMode: Image.PreserveAspectFit
             }
             Flickable {
@@ -1750,31 +1935,20 @@ Item {
                     Note {
                         width: parent.width
                         height: 32
-                        text: [compact || rightTight ? "Текст" : "Текст слоя", rightTight ? "Фон" : "Положение фона", rightTight ? "OCR" : "Распознавание"][mode]
-                        StudioButton {
-                            visible: mode===0
-                            objectName: "editLayer"
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.right: parent.right
-                            height: 29
-                            focusPolicy: Qt.ClickFocus
-                            text: rightTight ? "✎" : activeLayer.text ? "Изменить" : "Написать"
-                            Accessible.name: "Редактировать текст"
-                            kind: StudioButton.Primary
-                            onClicked: editor.editText()
-                        }
+                        text: [qsTr("Текстовые слои"), rightTight ? qsTr("Фон") : qsTr("Положение фона"), rightTight ? "OCR" : qsTr("Распознавание")][mode]
+                        objectName: "textLayersHeading"
                         font.family: serif
                         font.bold: true
-                        font.pixelSize: rightTight ? 14 : compact ? 19 : 22
-                        leftPadding: 17
+                        font.pixelSize: rightTight ? 12 : compact ? 19 : 22
+                        leftPadding: mode === 0 ? 24 : 17
                         color: wine
-                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 9; height: 9; rotation:45; color: berry; border.color:"#ad7d5a" }
+                        Rectangle { x: mode === 0 ? 6 : 0; anchors.verticalCenter: parent.verticalCenter; width: 9; height: 9; rotation:45; color: berry; border.color:Night.color((typeof win !== "undefined" && win.night === true), "#ad7d5a", "edge") }
                     }
                     Note {
                         visible: mode !== 0
                         width: parent.width; height: 17
-                        font.pixelSize: 11; font.bold: true; color: "#80546c"
-                        text: mode === 1 ? backgroundName(slide.image, pos) : "РАСПОЗНАВАНИЕ · RU / EN"
+                        font.pixelSize: 11; font.bold: true; color: Night.color((typeof win !== "undefined" && win.night === true), "#80546c", "ink")
+                        text: mode === 1 ? backgroundName(slide.image, pos) : qsTr("РАСПОЗНАВАНИЕ · RU / EN")
                     }
                     Column {
                         id: layerPanel
@@ -1788,12 +1962,12 @@ Item {
                                 objectName: "expandLayers"
                                 kind: StudioButton.Minor
                                 Layout.fillWidth: true; Layout.preferredHeight: 25
-                                text: (groupSelected ? "Выбрано " + studio.selection.length : "Слои " + slide.layers.length) + " ↗"
-                                Accessible.name: "Развернуть список текстовых слоёв"
+                                text: (groupSelected ? qsTr("Выбрано ") + studio.selection.length : qsTr("Слои ") + slide.layers.length) + " ↗"
+                                Accessible.name: qsTr("Развернуть список текстовых слоёв")
                                 ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: Accessible.name
                                 contentItem: Note {
                                     text: expandLayerKey.text
-                                    color: "#78344f"; font.bold: true; font.pixelSize: 11
+                                    color: Night.color((typeof win !== "undefined" && win.night === true), "#78344f", "ink"); font.bold: true; font.pixelSize: 11
                                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                                 }
                                 onClicked: expandedLayers.reveal()
@@ -1803,8 +1977,8 @@ Item {
                                 kind: StudioButton.Minor
                                 Layout.preferredWidth: rightTight ? 25 : 66
                                 Layout.preferredHeight: 25
-                                text: rightTight ? "+" : "+  Текст"
-                                Accessible.name: "Создать текстовый слой"
+                                text: rightTight ? "+" : qsTr("+  Текст")
+                                Accessible.name: qsTr("Создать текстовый слой")
                                 ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: Accessible.name
                                 onClicked: { studio.action("add"); editor.editText() }
                             }
@@ -1814,10 +1988,12 @@ Item {
                                 kind: StudioButton.Minor
                                 Layout.preferredWidth: 26; Layout.preferredHeight: 25
                                 text: "⋯"
-                                Accessible.name: "Действия слоя"
+                                Accessible.name: qsTr("Действия со всеми слоями")
                                 ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: Accessible.name
-                                selected: layerTools.visible
-                                onClicked: layerTools.openFor(layerMenuKey)
+                                selected: layerTools.visible && layerTools.bulk
+                                HoverHandler { id: layersMenuPointer }
+                                onClicked: layerTools.openFor(layerMenuKey, -1, layersMenuPointer.hovered
+                                                              ? layersMenuPointer.point.position : Qt.point(width/2,height/2))
                             }
                         }
                         LayerStack {
@@ -1830,49 +2006,104 @@ Item {
                             tight: rightTight
                             onChoose: (i, extend) => extend ? studio.mark(i,true) : studio.select(i)
                             onEye: i => studio.toggleLayerAt(i)
-                            onContext: (i,item) => editor.layerContext(i,item)
+                            onContext: (i,item,at) => editor.layerContext(i,item,at)
                             onRearrange: (from, to) => studio.reorderLayer(from,to)
                         }
                         Note {
                             visible: !rightTight
                             width: parent.width; height: 15
-                            font.pixelSize: 10; color: "#775362"
-                            text: "Верхний слой спереди  ·  Shift + клик для группы"
+                            font.pixelSize: 10; color: Night.color((typeof win !== "undefined" && win.night === true), "#775362", "ink")
+                            text: qsTr("Верхний слой спереди  ·  Shift + клик для группы")
                             elide: Text.ElideRight
                         }
                     }
-                    StudioSection { visible: mode===0 && !rightTight; width: parent.width; text: "СОДЕРЖАНИЕ" }
-                    ScrollView {
-                        objectName: "captionViewport"
+                    Rectangle {
+                        id: captionDockSection
+                        objectName: "captionDock"
                         visible: mode === 0
                         width: parent.width
-                        height: rightTight ? (compact ? 64 : 76) : win.height < 720 ? 66 : 80
-                        TextArea {
-                            id: input
-                            objectName: "caption"
-                            placeholderText: "Пишите здесь — текст появится на слайде"
-                            Accessible.name: "Изменить текст активного слоя"
-                            wrapMode: TextEdit.Wrap
-                            selectByMouse: true
-                            font.pixelSize: 16
-                            color: wine
-                            Keys.onPressed: event => {
-                                if (!editor.canvasShortcuts || input.inputMethodComposing) return
-                                const redo = event.matches(StandardKey.Redo) ||
-                                    (event.key === Qt.Key_Z && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier))
-                                if (redo || event.matches(StandardKey.Undo)) {
-                                    editor.keyboardHistory(redo ? "redo" : "undo")
-                                    event.accepted = true
+                        height: dockColumn.implicitHeight + 2
+                        radius: 6
+                        color: win.skin("#fffdfb", "surface")
+                        border.width: input.activeFocus && !editor.captionDetached ? 2 : 1
+                        border.color: input.activeFocus && !editor.captionDetached
+                                      ? win.skin("#aa254e", "edge") : line
+                        Column {
+                            id: dockColumn
+                            x: 1; y: 1
+                            width: parent.width-2
+                            Item {
+                                objectName: "captionDockHeading"
+                                width: parent.width; height: 26
+                                Row {
+                                    x: 9
+                                    height: parent.height
+                                    spacing: 6
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 4; height: 4; radius: 1; rotation: 45
+                                        color: win.skin("#a04768", "accent")
+                                        opacity: .8
+                                    }
+                                    Note {
+                                        height: parent.height
+                                        width: Math.max(0, dockColumn.width - 44)
+                                        text: qsTr("СОДЕРЖАНИЕ")
+                                        color: win.skin("#74354e", "ink")
+                                        font.pixelSize: rightTight ? 9 : 10
+                                        font.bold: true; font.letterSpacing: .7
+                                    }
+                                }
+                                Button {
+                                    id: floatCaptionKey
+                                    objectName: editor.captionDetached ? "dockCaptionFromSidebar" : "floatCaption"
+                                    anchors.right: parent.right; anchors.rightMargin: 3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 24; height: 24
+                                    padding: 0; hoverEnabled: true
+                                    Accessible.name: editor.captionDetached ? qsTr("Вернуть в панель")
+                                                     : qsTr("Вынести содержание в отдельное окно")
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 400
+                                    ToolTip.text: Accessible.name
+                                    onClicked: editor.captionDetached ? editor.dockCaption() : editor.floatCaption()
+                                    background: Rectangle {
+                                        anchors.margins: 2; radius: 4
+                                        color: floatCaptionKey.hovered || floatCaptionKey.down
+                                               ? win.skin("#f0d7dc", "surface") : "transparent"
+                                        border.width: floatCaptionKey.visualFocus ? 1 : 0
+                                        border.color: win.skin("#a44765", "edge")
+                                    }
+                                    contentItem: Item {
+                                        Item {
+                                            id: diagonalMark
+                                            anchors.centerIn: parent
+                                            width: 13; height: 13
+                                            rotation: editor.captionDetached ? 180 : 0
+                                            opacity: floatCaptionKey.hovered || floatCaptionKey.visualFocus ? 1 : .62
+                                            readonly property color ink: win.skin("#90445f", "ink")
+                                            Behavior on opacity {
+                                                enabled: editor.motion && !win.themeChanging
+                                                NumberAnimation { duration: 120 }
+                                            }
+                                            Rectangle { x: 1.8; y: 6; width: 9; height: 1.35; radius: .68; rotation: -45; color: diagonalMark.ink }
+                                            Rectangle { x: 5.3; y: 2; width: 5.6; height: 1.35; radius: .68; color: diagonalMark.ink }
+                                            Rectangle { x: 9.55; y: 2; width: 1.35; height: 5.6; radius: .68; color: diagonalMark.ink }
+                                        }
+                                    }
                                 }
                             }
-                            onActiveFocusChanged: studio.splitHistory()
-                            onTextChanged: if (!editor.syncing && activeFocus && text !== activeLayer.text)
-                                edit("text", text)
-                            background: Rectangle {
-                                radius: 5
-                                color: "#fffdfb"
-                                border.width: input.activeFocus ? 2 : 1
-                                border.color: input.activeFocus ? "#aa254e" : line
+                            Rectangle {
+                                visible: !editor.captionDetached
+                                x: 7; width: parent.width - 14; height: 1
+                                color: win.skin("#e7cbd0", "edge")
+                                opacity: .55
+                            }
+                            Item {
+                                id: dockedCaption
+                                width: parent.width
+                                height: editor.captionDetached ? 0
+                                      : rightTight ? (compact ? 64 : 76) : win.height < 720 ? 66 : 80
                             }
                         }
                     }
@@ -1881,16 +2112,16 @@ Item {
                         width: parent.width
                         spacing: 6
                         StudioButton {
-                            text: "В заготовки"
+                            text: qsTr("В заготовки")
                             width: (parent.width - parent.spacing) / 2
                             onClicked: studio.action("saveText")
                         }
                         StudioButton {
                             objectName: "rewriteText"
-                            text: "Переписать"
+                            text: qsTr("Переписать")
                             width: (parent.width - parent.spacing) / 2
                             enabled: !!String(activeLayer.text || "").trim()
-                            onClicked: ai.begin()
+                            onClicked: ai.begin(String(activeLayer.text || ""), studio.selected, pos)
                         }
                     }
                     Column {
@@ -1902,16 +2133,16 @@ Item {
                             width: parent.width; height: 28
                             kind: StudioButton.Minor
                             objectName: "compactRewrite"
-                            text: "Переписать"
+                            text: qsTr("Переписать")
                             enabled: !!String(activeLayer.text || "").trim()
-                            onClicked: ai.begin()
+                            onClicked: ai.begin(String(activeLayer.text || ""), studio.selected, pos)
                         }
-                        StudioSection { width: parent.width; text: "ОФОРМЛЕНИЕ" }
+                        StudioSection { width: parent.width; text: qsTr("ОФОРМЛЕНИЕ") }
                         FontTrigger {
                             objectName: "compactFont"
                             width: parent.width; height: 32
-                            text: "Шрифт  ▾"
-                            Accessible.description: "Выбрать шрифт для текущего слоя"
+                            text: qsTr("Шрифт  ▾")
+                            Accessible.description: qsTr("Выбрать шрифт для текущего слоя")
                         }
                         Row {
                             width: parent.width
@@ -1919,24 +2150,24 @@ Item {
                             StudioButton {
                                 width: (parent.width-8)/3; height: 30
                                 objectName: "compactBold"
-                                text: "Ж"
+                                text: qsTr("Ж")
                                 selected: !!activeLayer.bold
-                                Accessible.name: "Полужирный"
+                                Accessible.name: qsTr("Полужирный")
                                 onClicked: edit("bold", !activeLayer.bold)
                             }
                             StudioButton {
                                 width: (parent.width-8)/3; height: 30
                                 objectName: "compactItalic"
-                                text: "К"
+                                text: qsTr("К")
                                 selected: !!activeLayer.italic
-                                Accessible.name: "Курсив"
+                                Accessible.name: qsTr("Курсив")
                                 onClicked: edit("italic", !activeLayer.italic)
                             }
                             StudioButton {
                                 width: (parent.width-8)/3; height: 30
                                 objectName: "compactAlign"
                                 text: ["⇤", "≡", "⇥"][activeLayer.align || 0]
-                                Accessible.name: "Выравнивание текста"
+                                Accessible.name: qsTr("Выравнивание текста")
                                 ToolTip.visible: hovered; ToolTip.delay: 400
                                 ToolTip.text: Accessible.name
                                 onClicked: edit("align", ((activeLayer.align || 0)+1)%3)
@@ -1946,13 +2177,13 @@ Item {
                             objectName: "compactPalette"
                             width: parent.width; height: 31
                             leftPadding: 18
-                            text: "Палитра"
-                            Accessible.description: "Цвет текста "+activeLayer.color
+                            text: qsTr("Палитра")
+                            Accessible.description: qsTr("Цвет текста ")+activeLayer.color
                             Rectangle {
                                 x: 10; anchors.verticalCenter: parent.verticalCenter
                                 width: 15; height: 15; radius: 8
                                 color: activeLayer.color || "#391e2c"
-                                border.color: "#ad7883"
+                                border.color: Night.color((typeof win !== "undefined" && win.night === true), "#ad7883", "edge")
                             }
                             onClicked: colorPicker.begin(activeLayer.color || "#391e2c")
                         }
@@ -1962,12 +2193,12 @@ Item {
                             width: parent.width; height: 46
                             kind: StudioButton.Minor
                             selected: placementTools.visible
-                            text: "Размер и место"
-                            Accessible.name: "Размер шрифта, ширина и положение текста"
+                            text: qsTr("Размер и место")
+                            Accessible.name: qsTr("Размер шрифта, ширина и положение текста")
                             contentItem: Column {
                                 Note {
                                     width: parent.width; height: 23
-                                    text: "Параметры  ⋯"
+                                    text: qsTr("Параметры  ⋯")
                                     font.pixelSize: 13; font.bold: true
                                     color: placementTools.visible ? cream : wine
                                     horizontalAlignment: Text.AlignHCenter
@@ -1976,7 +2207,7 @@ Item {
                                     width: parent.width; height: 17
                                     text: activeLayer.size+" px   ·   "+Math.round(100*(activeLayer.width||.8))+" %"
                                     font.pixelSize: 11
-                                    color: placementTools.visible ? cream : "#714058"
+                                    color: placementTools.visible ? cream : win.skin("#714058", "ink")
                                     horizontalAlignment: Text.AlignHCenter
                                 }
                             }
@@ -1984,24 +2215,24 @@ Item {
                         }
                     }
 
-                    StudioSection { visible: mode===0 && !rightTight; width: parent.width; text: "ОФОРМЛЕНИЕ" }
+                    StudioSection { visible: mode===0 && !rightTight; width: parent.width; text: qsTr("ОФОРМЛЕНИЕ") }
                     Row {
                         visible: mode === 0 && !rightTight
                         width: parent.width
                         spacing: 5
                         FontTrigger {
                             objectName: "fontPickerButton"
-                            text: "Шрифт  ▾"
-                            Accessible.description: "Выбрать шрифт для текущего текстового слоя"
+                            text: qsTr("Шрифт  ▾")
+                            Accessible.description: qsTr("Выбрать шрифт для текущего текстового слоя")
                             width: parent.width - 117
                         }
                         StudioButton {
-                            text: "Ж"
+                            text: qsTr("Ж")
                             selected: !!activeLayer.bold
                             onClicked: edit("bold", !activeLayer.bold)
                         }
                         StudioButton {
-                            text: "К"
+                            text: qsTr("К")
                             selected: !!activeLayer.italic
                             onClicked: edit("italic", !activeLayer.italic)
                         }
@@ -2022,13 +2253,13 @@ Item {
                                 Layout.minimumWidth: 24
                                 Layout.preferredHeight: 28
                                 hoverEnabled: true
-                                Accessible.name: "Цвет "+modelData
+                                Accessible.name: qsTr("Цвет ")+modelData
                                 onClicked: edit("color", modelData)
                                 background: Rectangle {
                                     anchors.centerIn: parent; width: 24; height: 24; radius: 12
                                     color: modelData
                                     border.width: parent.visualFocus || String(activeLayer.color).toLowerCase()===modelData.toLowerCase() ? 3 : 1
-                                    border.color: parent.hovered || parent.visualFocus ? "#d22357" : "#ba8d99"
+                                    border.color: parent.hovered || parent.visualFocus ? Night.color((typeof win !== "undefined" && win.night === true), "#d22357", "edge") : Night.color((typeof win !== "undefined" && win.night === true), "#ba8d99", "edge")
                                 }
                                 contentItem: Item {}
                             }
@@ -2037,7 +2268,7 @@ Item {
                             objectName: "openPalette"
                             kind: StudioButton.Minor
                             Layout.preferredWidth: 65
-                            text: "Палитра"
+                            text: qsTr("Палитра")
                             onClicked: colorPicker.begin(activeLayer.color || "#391e2c")
                         }
                     }
@@ -2062,7 +2293,7 @@ Item {
                         }
                         StudioButton {
                             text: "↺"
-                            Accessible.name: "Сбросить положение фона"
+                            Accessible.name: qsTr("Сбросить положение фона")
                             onClicked: studio.background(1, 0, 0)
                         }
                     }
@@ -2071,7 +2302,7 @@ Item {
                         motion: editor.motion
                         visible: mode===2 && !!sourcePhoto
                         width: parent.width
-                        text: "Показать оригинал"
+                        text: qsTr("Показать оригинал")
                         checked: editor.original
                         onClicked: editor.original=checked
                     }
@@ -2083,14 +2314,14 @@ Item {
                             Layout.fillWidth: true
                             id: readControl
                             objectName: "readArea"
-                            text: rightTight ? "Читать" : "Извлечь текст"
+                            text: rightTight ? qsTr("Читать") : qsTr("Извлечь текст")
                             enabled: crop.width * slide.image.w >= 5 && crop.height * slide.image.h >= 5
                             onClicked: studio.area(crop, false, editor.original)
                         }
                         StudioButton {
                             Layout.fillWidth: true
                             objectName: "clean"
-                            text: rightTight ? "Очистить" : "Очистить фон"
+                            text: rightTight ? qsTr("Очистить") : qsTr("Очистить фон")
                             enabled: !editor.original && crop.width * slide.image.w >= 5 && crop.height * slide.image.h >= 5
                             onClicked: studio.area(crop, true)
                         }
@@ -2100,8 +2331,8 @@ Item {
                         width: parent.width
                         wrapMode: Text.Wrap
                         font.pixelSize: 12
-                        color: "#88475f"
-                        text: mode === 2 ? (original ? "На оригинале можно распознать область. Для очистки вернитесь к копии." : "Обведите надпись или нажмите на рамку. Очистка создаст копию.") : mode === 1 ? "Увеличьте фон и перетащите его мышью." : activeLayer.hidden ? "Скрытый слой не виден на холсте и в PNG. Текст можно менять." : "Тяните текст мышью. Двойной клик открывает правку."
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#88475f", "ink")
+                        text: mode === 2 ? (original ? qsTr("На оригинале можно распознать область. Для очистки вернитесь к копии.") : qsTr("Обведите надпись или нажмите на рамку. Очистка создаст копию.")) : mode === 1 ? qsTr("Увеличьте фон и перетащите его мышью.") : activeLayer.hidden ? qsTr("Скрытый слой не виден на холсте и в PNG. Текст можно менять.") : qsTr("Тяните текст мышью. Двойной клик открывает правку.")
                     }
                 }
             }
@@ -2112,7 +2343,7 @@ Item {
         objectName: "studioHeader"
         width: parent.width
         height: editor.topSize
-        color: "#392433"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#392433", "surface")
         clip: true
         readonly property bool minimal: editor.stealth && !previewing
         readonly property real split: Math.max(270,actions.x-30)
@@ -2122,26 +2353,26 @@ Item {
             height: parent.height
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#f6c4c8" }
-                GradientStop { position: .42; color: "#fff5e6" }
-                GradientStop { position: 1; color: "#ffe8de" }
+                GradientStop { position: 0; color: Night.color((typeof win !== "undefined" && win.night === true), "#f6c4c8", "surface") }
+                GradientStop { position: .42; color: Night.color((typeof win !== "undefined" && win.night === true), "#fff5e6", "surface") }
+                GradientStop { position: 1; color: Night.color((typeof win !== "undefined" && win.night === true), "#ffe8de", "surface") }
             }
             Rectangle {
                 height: 106; width: 44; rotation: 21
                 anchors.verticalCenter: parent.verticalCenter
                 x: parent.width-27
-                color: "#ffe8de"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#ffe8de", "surface")
             }
             Rectangle {
                 x: parent.width-1
                 y: -14; width: 3; height: 88
-                color: "#cda677"; rotation: 21
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#cda677", "surface"); rotation: 21
             }
             Image {
                 anchors.left: parent.left; anchors.bottom: parent.bottom
                 visible: !editor.compact
                 width: 210; height: 98
-                source: "RailPattern.svg"
+                source: ((typeof win !== "undefined" && win.night === true) ? "RailPatternNight.svg" : "RailPattern.svg")
                 fillMode: Image.Tile
                 sourceSize: Qt.size(83,117)
                 opacity: .35
@@ -2151,53 +2382,62 @@ Item {
                 x: -22; y: -10
                 width: 79; height: 79
                 sourceSize: Qt.size(200,200)
-                source: "Dial.svg"
+                source: ((typeof win !== "undefined" && win.night === true) ? "DialNight.svg" : "Dial.svg")
                 rotation: (editor.leftOpen?18:0)+(editor.rightOpen?35:0)+(editor.bottomOpen?30:0)+(home.hovered?14:0)
                 Behavior on rotation { enabled: editor.motion; NumberAnimation {duration:260; easing.type:Easing.OutCubic} }
             }
             Image {
                 x: 1; width: 45; height: 45
                 anchors.verticalCenter: parent.verticalCenter
-                sourceSize: Qt.size(90,90); source: "crest.svg"
+                sourceSize: Qt.size(90,90); source: (win.night ? "crestNight.svg" : "crest.svg")
             }
             Image {
-                visible: !editor.compact && nameLabelHead.implicitWidth+145<nameLabelHead.width
+                id: headerFlourish
+                objectName: "editorHeaderFlourish"
+                readonly property real room: Math.max(0, mast.split - 20 - nameCluster.x - nameCluster.width - 12)
+                visible: width >= 48
                 anchors.right: parent.right; anchors.rightMargin: 20
                 anchors.verticalCenter: parent.verticalCenter
-                width: 123; height: 36
+                width: Math.min(123, room); height: 36
                 sourceSize: Qt.size(246,72)
-                source: "flourish.svg"
+                source: win.night ? "flourishNight.svg" : "flourish.svg"
                 fillMode: Image.PreserveAspectFit
             }
         }
-        Rectangle { width: parent.width; height: 1; color: "#cba275"; anchors.bottom: parent.bottom }
+        Rectangle { width: parent.width; height: 1; color: Night.color((typeof win !== "undefined" && win.night === true), "#cba275", "surface"); anchors.bottom: parent.bottom }
         RowLayout {
             id: nameCluster
             x: mast.minimal?10:65
             height: parent.height
-            width: mast.split-x-9
+            // Title and navigation are laid out first, independently of background jobs.
+            width: Math.max(0, Math.min(mast.split - x - 9,
+                   95 + spacing + Math.ceil(Math.max(nameLabelHead.implicitWidth,
+                                                   mast.minimal ? 0 : projectStatus.implicitWidth))))
             spacing: compact ? 8 : 14
             StudioButton {
                 id: home
-                text: "‹  Проекты"
+                text: qsTr("‹  Проекты")
                 objectName: "home"
                 kind: mast.minimal ? StudioButton.Header : StudioButton.Paper
                 selected: !mast.minimal
                 Layout.preferredHeight: mast.minimal?27:33
                 Layout.preferredWidth: 95
-                onClicked: studio.home()
+                onClicked: win.backToProjects()
             }
             Column {
                 Layout.fillWidth: true
                 spacing: 1
                 Note {
+                    id: projectStatus
+                    objectName: "editorProjectStatus"
+                    width: parent.width
                     visible: !mast.minimal
                     font.pixelSize: 9; font.letterSpacing: .95; font.bold: true
-                    color: "#905169"
-                    text: studio.dirty ? "TEAPOTGRID   ♦   АВТОСОХРАНЕНИЕ…"
-                          : pos < 0 ? "TEAPOTGRID   ♦   ЧЕРНОВИК"
-                          : studio.slideDirty ? "TEAPOTGRID   ♦   ЧЕРНОВЫЕ ПРАВКИ"
-                          : "TEAPOTGRID   ♦   СЛАЙД СОХРАНЁН"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#905169", "ink")
+                    text: studio.dirty ? qsTr("TEAPOTGRID   ♦   АВТОСОХРАНЕНИЕ…")
+                          : pos < 0 ? qsTr("TEAPOTGRID   ♦   ЧЕРНОВИК")
+                          : studio.slideDirty ? qsTr("TEAPOTGRID   ♦   ЧЕРНОВЫЕ ПРАВКИ")
+                          : qsTr("TEAPOTGRID   ♦   СЛАЙД СОХРАНЁН")
                 }
                 Note {
                     width: parent.width
@@ -2207,9 +2447,29 @@ Item {
                     font.family: serif
                     font.bold: true
                     font.pixelSize: mast.minimal ? 16 : compact ? 15 : 17
-                    color: mast.minimal?cream:"#621933"
+                    color: mast.minimal ? cream : win.skin("#621933", "ink")
                 }
             }
+        }
+        ModelInstallTracker {
+            id: editorModelTracker
+            objectName: "editorModelTracker"
+            readonly property real freeLeft: nameCluster.x + nameCluster.width + 10
+            readonly property real freeRight: headerFlourish.visible ? headerFlourish.x - 10 : mast.split - 10
+            readonly property real freeWidth: Math.max(0, freeRight - freeLeft)
+            visible: hasTask && !mast.minimal && !editor.previewing && freeWidth >= 24
+            compact: width < 165
+            iconOnly: width < 85
+            progressOnly: width < 135
+            fontDownloading: studioFonts.pending !== ""
+            fontPhase: studioFonts.status
+            rewritingText: !!service && service.busy
+            motion: editor.motion
+            width: Math.min(198, freeWidth)
+            height: 34
+            anchors.verticalCenter: parent.verticalCenter
+            // Keep the intended center whenever the free margins allow it.
+            x: Math.max(freeLeft, Math.min(freeRight - width, Math.round((mast.split - width) / 2)))
         }
         Row {
             id: actions
@@ -2226,9 +2486,9 @@ Item {
                     kind: StudioButton.Header; text: "↶"
                     width: 33; height: actions.h
                     enabled: studio.undoable
-                    Accessible.name: "Отменить действие"
+                    Accessible.name: qsTr("Отменить действие")
                     ToolTip.visible: hovered; ToolTip.delay: 550
-                    ToolTip.text: "Отменить · Ctrl+Z"
+                    ToolTip.text: qsTr("Отменить · Ctrl+Z")
                     onClicked: studio.action("undo")
                 }
                 StudioButton {
@@ -2236,16 +2496,16 @@ Item {
                     kind: StudioButton.Header; text: "↷"
                     width: 33; height: actions.h
                     enabled: studio.redoable
-                    Accessible.name: "Повторить действие"
+                    Accessible.name: qsTr("Повторить действие")
                     ToolTip.visible: hovered; ToolTip.delay: 550
-                    ToolTip.text: "Повторить · Ctrl+Shift+Z"
+                    ToolTip.text: qsTr("Повторить · Ctrl+Shift+Z")
                     onClicked: studio.action("redo")
                 }
             }
             Rectangle {
                 visible: !previewing && !mast.minimal
                 width: 1; height: actions.h-8; y: 4
-                color: "#976575"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#976575", "surface")
             }
             StudioButton {
                 objectName: "stealthSwitch"
@@ -2253,29 +2513,29 @@ Item {
                 height: actions.h
                 kind: StudioButton.Mode
                 selected: editor.stealth
-                text: editor.stealth?"Вернуть панели · F9":"Скрытный режим"
+                text: editor.stealth?qsTr("Вернуть панели · F9"):qsTr("Скрытный режим")
                 ToolTip.visible: hovered; ToolTip.delay: 550
-                ToolTip.text: "Редактирование без панелей · F9"
+                ToolTip.text: qsTr("Редактирование без панелей · F9")
                 onClicked: editor.toggleStealth()
             }
             StudioButton {
                 kind: StudioButton.Header
                 id: previewButton
                 objectName: "editorPreview"
-                text: previewing ? "В редактор" : (compact || editor.stealth ? "Просмотр" : "Предпросмотр")
+                text: previewing ? qsTr("В редактор") : (compact || editor.stealth ? qsTr("Просмотр") : qsTr("Предпросмотр"))
                 height: actions.h
                 ToolTip.visible: hovered; ToolTip.delay: 550
-                ToolTip.text: previewing ? "Назад · Esc" : "Чистый просмотр · F8"
+                ToolTip.text: previewing ? qsTr("Назад · Esc") : qsTr("Чистый просмотр · F8")
                 onClicked: togglePreview()
             }
             StudioButton {
                 kind: StudioButton.Primary
                 objectName: "exportAll"
-                text: "Экспорт PNG  ↗"
+                text: qsTr("Экспорт PNG  ↗")
                 height: actions.h
                 enabled: slides.length > 0
                 ToolTip.visible: hovered && slides.length === 0
-                ToolTip.text: "Сначала сохраните черновик как новый слайд"
+                ToolTip.text: qsTr("Сначала сохраните черновик как новый слайд")
                 onClicked: { allImages=true; exportOptions.open() }
             }
         }
@@ -2291,8 +2551,8 @@ Item {
         visible: editor.showHandles
         hoverEnabled: true
         padding: 0
-        Accessible.name: (panelMode===2 ? "Свернуть до компактного вида · " : panelMode===1 ? "Скрыть панель · " : "Открыть панель · ")
-                         + ["Материалы","Текст и фон","Слайды"][panelIndex]
+        Accessible.name: (panelMode===2 ? qsTr("Свернуть до компактного вида · ") : panelMode===1 ? qsTr("Скрыть панель · ") : qsTr("Открыть панель · "))
+                         + [qsTr("Материалы"),qsTr("Текст и фон"),qsTr("Слайды")][panelIndex]
         ToolTip.visible: hovered
         ToolTip.delay: 350
         ToolTip.text: Accessible.name + " · Ctrl+" + (panelIndex+1)
@@ -2303,10 +2563,10 @@ Item {
             width: parent.lateral ? (parent.hovered ? 7 : 4) : (parent.hovered ? 68 : 60)
             height: parent.lateral ? (parent.hovered ? 78 : 68) : (parent.hovered ? 7 : 4)
             radius: 4
-            color: parent.down ? "#ffd6ad" : parent.panelMode===1 ? "#be778f" : "#b76782"
+            color: parent.down ? Night.color((typeof win !== "undefined" && win.night === true), "#ffd6ad", "surface") : parent.panelMode===1 ? Night.color((typeof win !== "undefined" && win.night === true), "#be778f", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#b76782", "surface")
             opacity: parent.hovered || parent.visualFocus ? 1 : parent.panelMode===0 ? .50 : .90
             border.width: parent.visualFocus ? 1 : 0
-            border.color: "#ffe0ad"
+            border.color: Night.color((typeof win !== "undefined" && win.night === true), "#ffe0ad", "edge")
             Behavior on width { enabled: editor.motion; NumberAnimation { duration: 130 } }
             Behavior on height { enabled: editor.motion; NumberAnimation { duration: 130 } }
         }
@@ -2335,10 +2595,10 @@ Item {
         width: parent.width
         height: editor.bottomSize
         clip: true
-        color: "#fff2e8"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#fff2e8", "surface")
         readonly property bool slim: editor.bottomMode===1
         readonly property bool narrow: width<820
-        Rectangle { width: parent.width; height: 1; color: "#c69082" }
+        Rectangle { width: parent.width; height: 1; color: Night.color((typeof win !== "undefined" && win.night === true), "#c69082", "surface") }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: storyPanel.narrow ? 6 : 12
@@ -2350,11 +2610,11 @@ Item {
                 objectName: "slideIndexShell"
                 Layout.preferredWidth: storyPanel.narrow ? 101 : storyPanel.slim ? 126 : 148
                 Layout.fillHeight: true
-                color: "#f7e0dd"
-                border.color: "#e5bcb9"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#f7e0dd", "surface")
+                border.color: Night.color((typeof win !== "undefined" && win.night === true), "#e5bcb9", "edge")
                 radius: 8
                 Image {
-                    source: "SlideRailMotif.svg"; fillMode: Image.Tile
+                    source: ((typeof win !== "undefined" && win.night === true) ? "SlideRailMotifNight.svg" : "SlideRailMotif.svg"); fillMode: Image.Tile
                     anchors.fill: parent; anchors.margins: 2; opacity: .20
                 }
                 ColumnLayout {
@@ -2368,18 +2628,18 @@ Item {
                         Note {
                             objectName: "slidesTitle"
                             Layout.fillWidth: true
-                            text: "Слайды"
+                            text: qsTr("Слайды")
                             color: wine; font.family: serif; font.pixelSize: 17; font.bold: true
                         }
                         Rectangle {
                             width: numberOfSlides.implicitWidth+12; height: 20; radius: 5
-                            color: "#efcbcc"
+                            color: Night.color((typeof win !== "undefined" && win.night === true), "#efcbcc", "surface")
                             Note {
                                 id: numberOfSlides
                                 anchors.centerIn: parent
                                 text: String(slides.length)
                                 font.bold: true; font.pixelSize: 11; color: wine
-                                Accessible.name: "Сохранённых слайдов: " + slides.length
+                                Accessible.name: qsTr("Сохранённых слайдов: ") + slides.length
                             }
                         }
                     }
@@ -2388,10 +2648,10 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: storyPanel.slim ? 26 : 27
                         kind: StudioButton.Minor
-                        text: "Черновик"
+                        text: qsTr("Черновик")
                         selected: pos === -1
                         ToolTip.visible: hovered; ToolTip.delay: 450
-                        ToolTip.text: "Вернуться к черновику, который ещё не добавлен в карусель"
+                        ToolTip.text: qsTr("Вернуться к черновику, который ещё не добавлен в карусель")
                         onClicked: { studio.choose(-1); page.forceActiveFocus(Qt.OtherFocusReason) }
                     }
                     Note {
@@ -2399,9 +2659,9 @@ Item {
                         Layout.preferredHeight: 14
                         visible: !storyPanel.slim
                         horizontalAlignment: Text.AlignHCenter
-                        text: pos < 0 ? "Не входит в экспорт" :
-                              studio.slideDirty ? "Есть несохранённые правки" : "Выбран слайд "+(pos+1)
-                        color: "#774859"; font.pixelSize: 10
+                        text: pos < 0 ? qsTr("Не входит в экспорт") :
+                              studio.slideDirty ? qsTr("Есть несохранённые правки") : qsTr("Выбран слайд ")+(pos+1)
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#774859", "ink"); font.pixelSize: 10
                     }
                 }
             }
@@ -2412,15 +2672,15 @@ Item {
                 Layout.minimumWidth: 42
                 Layout.fillHeight: true
                 clip: true
-                color: "#fcebea"
-                border.color: "#e8c6c1"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#fcebea", "surface")
+                border.color: Night.color((typeof win !== "undefined" && win.night === true), "#e8c6c1", "edge")
                 radius: 8
                 Image {
                     id: railMotif
                     objectName: "slideLaneMotif"
                     anchors.fill: parent
                     anchors.margins: 2
-                    source: "SlideRailMotif.svg"
+                    source: ((typeof win !== "undefined" && win.night === true) ? "SlideRailMotifNight.svg" : "SlideRailMotif.svg")
                     fillMode: Image.Tile
                     opacity: .30
                 }
@@ -2432,13 +2692,13 @@ Item {
                     visible: !storyPanel.slim
                     Note {
                         Layout.fillWidth: true
-                        text: "ПОРЯДОК ЭКСПОРТА"
-                        color: "#81495d"; font.bold: true; font.letterSpacing: .9; font.pixelSize: 9
+                        text: qsTr("ПОРЯДОК ЭКСПОРТА")
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#81495d", "ink"); font.bold: true; font.letterSpacing: .9; font.pixelSize: 9
                     }
                     Note {
                         visible: ribbon.canScroll && slideLane.width>260
-                        text: "Прокрутка"
-                        color: "#81495d"; font.pixelSize: 10
+                        text: qsTr("Прокрутка")
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#81495d", "ink"); font.pixelSize: 10
                     }
                 }
                 ListView {
@@ -2486,10 +2746,10 @@ Item {
                         policy: ribbon.canScroll ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
                         height: 5
                         padding: 0
-                        background: Rectangle { radius: 3; color: "#eac9cb" }
+                        background: Rectangle { radius: 3; color: Night.color((typeof win !== "undefined" && win.night === true), "#eac9cb", "surface") }
                         contentItem: Rectangle {
                             implicitWidth: 25; implicitHeight: 5
-                            radius: 3; color: parent.pressed ? "#a04060" : "#b9667c"
+                            radius: 3; color: parent.pressed ? Night.color((typeof win !== "undefined" && win.night === true), "#a04060", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#b9667c", "surface")
                         }
                     }
                     delegate: Rectangle {
@@ -2502,9 +2762,9 @@ Item {
                         radius: 6
                         border.width: index===pos || index===ribbonTo ? 3 : 1
                         border.color: index === ribbonTo || index === pos ? berry : line
-                        color: index === ribbonTo ? "#edafbd" : index===pos ? "#ffe2e5" : "#f1ded8"
+                        color: index === ribbonTo ? Night.color((typeof win !== "undefined" && win.night === true), "#edafbd", "surface") : index===pos ? Night.color((typeof win !== "undefined" && win.night === true), "#ffe2e5", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#f1ded8", "surface")
                         opacity: index===ribbonFrom ? .55 : 1
-                        Behavior on color {enabled: editor.motion;ColorAnimation { duration: 105 }}
+                        Behavior on color {enabled: editor.motion && !win.themeChanging;ColorAnimation { duration: 105 }}
                         Behavior on opacity {enabled: editor.motion;NumberAnimation {duration: 110}}
                         Item {
                             anchors.fill: parent
@@ -2558,9 +2818,9 @@ Item {
                             width: 9
                             height: 9
                             radius: 5
-                            border.color: "#713144"
-                            color: "#ffc568"
-                            Accessible.name: "Черновые правки не входят в экспорт"
+                            border.color: Night.color((typeof win !== "undefined" && win.night === true), "#713144", "edge")
+                            color: Night.color((typeof win !== "undefined" && win.night === true), "#ffc568", "surface")
+                            Accessible.name: qsTr("Черновые правки не входят в экспорт")
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -2581,8 +2841,8 @@ Item {
                             width: 20
                             height: 20
                             radius: 4
-                            color: gripHover.hovered || reorderDrag.active ? "#ffced7" : "#fff3e9"
-                            border.color: "#b77988"
+                            color: gripHover.hovered || reorderDrag.active ? Night.color((typeof win !== "undefined" && win.night === true), "#ffced7", "surface") : Night.color((typeof win !== "undefined" && win.night === true), "#fff3e9", "surface")
+                            border.color: Night.color((typeof win !== "undefined" && win.night === true), "#b77988", "edge")
                             Note {
                                 anchors.centerIn: parent
                                 text: "⠿"
@@ -2629,7 +2889,7 @@ Item {
                         width: storyPanel.slim ? 21 : 29
                         height: width
                         anchors.verticalCenter: parent.verticalCenter
-                        source: "stack.svg"
+                        source: ((typeof win !== "undefined" && win.night === true) ? "stackNight.svg" : "stack.svg")
                         opacity: .8
                     }
                     Column {
@@ -2637,15 +2897,15 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 1
                         Note {
-                            text: "Пока нет слайдов"
+                            text: qsTr("Пока нет слайдов")
                             width: parent.width
                             color: wine; font.bold: true; font.pixelSize: storyPanel.slim ? 11 : 13
                         }
                         Note {
-                            text: "Сохрани холст как первый слайд"
+                            text: qsTr("Сохрани холст как первый слайд")
                             visible: !storyPanel.slim
                             width: parent.width
-                            color: "#865367"; font.pixelSize: 11
+                            color: Night.color((typeof win !== "undefined" && win.night === true), "#865367", "ink"); font.pixelSize: 11
                         }
                     }
                 }
@@ -2658,12 +2918,12 @@ Item {
                 Rectangle {
                     anchors.centerIn: parent
                     width: 1; height: parent.height-7
-                    color: "#c28b93"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#c28b93", "surface")
                 }
                 Rectangle {
                     anchors.centerIn: parent
                     width: 6; height: 6; rotation: 45; radius: 1
-                    color: "#b86f83"; border.color: "#fff0e7"
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#b86f83", "surface"); border.color: Night.color((typeof win !== "undefined" && win.night === true), "#fff0e7", "edge")
                 }
             }
             ColumnLayout {
@@ -2679,38 +2939,38 @@ Item {
                     visible: !storyPanel.slim
                     Layout.fillWidth: true
                     Layout.preferredHeight: 13
-                    text: "СОХРАНЕНИЕ"
-                    color: "#81495d"; font.bold: true; font.letterSpacing: .9; font.pixelSize: 9
+                    text: qsTr("СОХРАНЕНИЕ")
+                    color: Night.color((typeof win !== "undefined" && win.night === true), "#81495d", "ink"); font.bold: true; font.letterSpacing: .9; font.pixelSize: 9
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 5
                     StudioButton {
                         objectName: "overwriteSlide"
-                        text: storyPanel.narrow || storyPanel.slim ? "Обновить" : "Обновить слайд"
+                        text: storyPanel.narrow || storyPanel.slim ? qsTr("Обновить") : qsTr("Обновить слайд")
                         Layout.fillWidth: true; Layout.minimumWidth: 76
                         Layout.preferredHeight: 31
                         enabled: pos >= 0 && studio.slideDirty && studio.busy === ""
                         ToolTip.visible: hovered; ToolTip.delay: 450
-                        ToolTip.text: "Сохранить правки в выбранном слайде, не меняя порядок"
+                        ToolTip.text: qsTr("Сохранить правки в выбранном слайде, не меняя порядок")
                         onClicked: studio.saveSlide(false)
                     }
                     StudioButton {
                         objectName: "saveNewSlide"
-                        text: storyPanel.narrow || storyPanel.slim ? "Новый слайд" : "Сохранить как новый"
+                        text: storyPanel.narrow || storyPanel.slim ? qsTr("Новый слайд") : qsTr("Сохранить как новый")
                         Layout.fillWidth: true; Layout.minimumWidth: 109
                         Layout.preferredHeight: 31
                         kind: StudioButton.Primary
                         enabled: studio.busy === ""
                         ToolTip.visible: hovered; ToolTip.delay: 450
-                        ToolTip.text: "Добавить снимок холста в конец карусели"
+                        ToolTip.text: qsTr("Добавить снимок холста в конец карусели")
                         onClicked: studio.saveSlide(true)
                     }
                     StudioButton {
                         visible: storyPanel.slim
                         text: "×"
                         objectName: storyPanel.slim ? "removeSlide" : ""
-                        Accessible.name: "Удалить слайд"
+                        Accessible.name: qsTr("Удалить слайд")
                         ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: Accessible.name
                         enabled: pos >= 0
                         Layout.preferredWidth: 28; Layout.preferredHeight: 31
@@ -2722,15 +2982,15 @@ Item {
                     Layout.fillWidth: true
                     spacing: 4
                     Note {
-                        text: "Порядок"
-                        font.pixelSize: 10; color: "#81495d"
+                        text: qsTr("Порядок")
+                        font.pixelSize: 10; color: Night.color((typeof win !== "undefined" && win.night === true), "#81495d", "ink")
                         visible: !storyPanel.narrow
                     }
                     StudioButton {
                         text: "‹"; kind: StudioButton.Minor
                         Layout.preferredWidth: 28; Layout.preferredHeight: 26
                         objectName: "moveSlideLeft"
-                        Accessible.name: "Переместить слайд левее"
+                        Accessible.name: qsTr("Переместить слайд левее")
                         ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: Accessible.name
                         enabled: pos > 0
                         onClicked: studio.action("shift", -1)
@@ -2739,14 +2999,14 @@ Item {
                         text: "›"; kind: StudioButton.Minor
                         Layout.preferredWidth: 28; Layout.preferredHeight: 26
                         objectName: "moveSlideRight"
-                        Accessible.name: "Переместить слайд правее"
+                        Accessible.name: qsTr("Переместить слайд правее")
                         ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: Accessible.name
                         enabled: pos >= 0 && pos + 1 < slides.length
                         onClicked: studio.action("shift", 1)
                     }
                     Item { Layout.fillWidth: true }
                     StudioButton {
-                        text: storyPanel.narrow ? "Из фото" : "Черновик из фото"
+                        text: storyPanel.narrow ? qsTr("Из фото") : qsTr("Черновик из фото")
                         objectName: "chooseImportedDraft"
                         kind: StudioButton.Minor; Layout.preferredHeight: 26
                         visible: (doc.importDrafts || []).length > 1
@@ -2755,7 +3015,7 @@ Item {
                     StudioButton {
                         text: "×"; kind: StudioButton.Minor
                         objectName: !storyPanel.slim ? "removeSlide" : ""
-                        Accessible.name: "Удалить слайд"
+                        Accessible.name: qsTr("Удалить слайд")
                         ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: Accessible.name
                         enabled: pos >= 0
                         Layout.preferredWidth: 28; Layout.preferredHeight: 26
@@ -2768,14 +3028,14 @@ Item {
                 parent: Overlay.overlay
                 anchors.centerIn: parent
                 width: Math.min(420,editor.width-32)
-                title: "Заменить черновик фотографией"
+                title: qsTr("Заменить черновик фотографией")
                 modal: true
                 standardButtons: Dialog.Cancel
-                background: Rectangle { color: cream; border.color: berry; radius: 8 }
+                background: Rectangle { color: paper; border.color: berry; radius: 8 }
                 contentItem: ColumnLayout {
                     Note {
                         Layout.fillWidth: true
-                        text: "Сохранённые слайды не изменятся. Чтобы не потерять прежний черновик, сначала сохраните его как новый."
+                        text: qsTr("Сохранённые слайды не изменятся. Чтобы не потерять прежний черновик, сначала сохраните его как новый.")
                         wrapMode: Text.Wrap
                     }
                     ListView {
@@ -2789,7 +3049,7 @@ Item {
                             required property int index
                             required property var modelData
                             width: ListView.view.width-12
-                            text: modelData.image.name || "Фото "+(index+1)
+                            text: modelData.image.name || qsTr("Фото ")+(index+1)
                             onClicked: { studio.action("useImportDraft",index); importDraftMenu.close() }
                         }
                     }
@@ -2799,7 +3059,7 @@ Item {
                 id: removeDialog
                 parent: Overlay.overlay
                 anchors.centerIn: parent
-                title: "Удалить выбранный слайд?"
+                title: qsTr("Удалить выбранный слайд?")
                 modal: true
                 standardButtons: Dialog.Yes | Dialog.No
                 onAccepted: studio.action("delete")

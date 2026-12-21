@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="158" height="48" viewBox="0 0 158 48">
+<defs><linearGradient id="metal" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#ffebba"/><stop offset=".55" stop-color="#e8b47d"/><stop offset="1" stop-color="#a86656"/></linearGradient></defs>
+<path d="M8 28Q42 36 147 34" stroke="#82465b" stroke-width="8" stroke-opacity=".23" stroke-linecap="round"/>
+<path d="M5 23c0-17 35-20 46-7 4 6 5 8 17 7l77-5c11-1 13 13 2 14l-78-2c-12 0-13 3-20 9C33 50 4 40 5 23Z" fill="url(#metal)" stroke="#774859" stroke-width="2.1"/>
+<ellipse cx="28" cy="26" rx="18" ry="11" fill="none" stroke="#bd865f" stroke-width="1.3"/>
+<path d="M14 24q6-10 21-7m43 9 63-4" stroke="#fff5da" stroke-width="2" fill="none" stroke-linecap="round"/>
+</svg>

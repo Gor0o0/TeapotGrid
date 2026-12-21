@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "NightPalette.js" as Night
 
 Rectangle {
     id: shelf
@@ -12,8 +13,8 @@ Rectangle {
     property string lastKey: ""
     readonly property var current: photos[selected] || ({ key:"", name:"" })
     readonly property bool shortView: height < 180
-    color: "#f5e9e4"
-    border.color: drop.containsDrag ? "#ba1b48" : "#ecd5ce"
+    color: Night.color((typeof win !== "undefined" && win.night === true), "#f5e9e4", "surface")
+    border.color: drop.containsDrag ? Night.color((typeof win !== "undefined" && win.night === true), "#ba1b48", "edge") : Night.color((typeof win !== "undefined" && win.night === true), "#ecd5ce", "edge")
     border.width: drop.containsDrag ? 2 : 1
     radius: 9
 
@@ -42,13 +43,13 @@ Rectangle {
         Image {
             visible: shelf.height>140
             anchors.horizontalCenter: parent.horizontalCenter
-            source: "stack.svg"
+            source: (win.night ? "stackNight.svg" : "stack.svg")
             sourceSize: Qt.size(44,44)
             opacity: .8
         }
         Note {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: studio.post ? "В посте нет фотографий" : "Перетащите изображения сюда"
+            text: studio.post ? qsTr("В посте нет фотографий") : qsTr("Перетащите изображения сюда")
             font.family: win.serif
             font.pixelSize: 18
             font.bold: true
@@ -58,7 +59,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "PNG   ·   JPEG   ·   WebP"
             font.pixelSize: 12
-            color: "#835866"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#835866", "ink")
         }
     }
     Rectangle {
@@ -69,7 +70,7 @@ Rectangle {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.margins: 8
-        color: "#352633"
+        color: Night.color((typeof win !== "undefined" && win.night === true), "#352633", "surface")
         radius: 6
         Image {
             id: large
@@ -85,8 +86,8 @@ Rectangle {
         }
         Note {
             visible: large.status===Image.Error
-            text: "Нет превью"
-            color: "#fff4e4"
+            text: qsTr("Нет превью")
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#fff4e4", "ink")
             anchors.centerIn: parent
         }
         Note {
@@ -98,7 +99,7 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             text: shelf.current.name
             elide: Text.ElideMiddle
-            color: "#ffebea"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#ffebea", "ink")
             font.pixelSize: 12
         }
     }
@@ -115,7 +116,7 @@ Rectangle {
         height: 29
         spacing: 5
         Note {
-            text: "Кадр "+(shelf.selected+1)+" из "+shelf.total
+            text: qsTr("Кадр ")+(shelf.selected+1)+qsTr(" из ")+shelf.total
             objectName: "queueCount"
             color: win.wine
             font.bold: true
@@ -125,22 +126,22 @@ Rectangle {
             Layout.fillWidth: true
             leftPadding: 6
             font.pixelSize: 12
-            text: shelf.shortView ? shelf.current.name : "·   Порядок слайдов"
+            text: shelf.shortView ? shelf.current.name : qsTr("·   Порядок слайдов")
             elide: Text.ElideMiddle
-            color: "#885664"
+            color: Night.color((typeof win !== "undefined" && win.night === true), "#885664", "ink")
         }
         Tag {
             objectName: "queueBack"
             Layout.preferredHeight: 27
             enabled: shelf.selected>0
-            text: "‹  Левее"
+            text: qsTr("‹  Левее")
             onClicked: shelf.shift(-1)
         }
         Tag {
             objectName: "queueForward"
             Layout.preferredHeight: 27
             enabled: shelf.selected+1<shelf.total
-            text: "Правее  ›"
+            text: qsTr("Правее  ›")
             onClicked: shelf.shift(1)
         }
     }
@@ -193,8 +194,8 @@ Rectangle {
                 anchors.fill: parent
                 anchors.margins: 3
                 radius: 6
-                color: "#fffbf5"
-                border.color: tile.chosen ? win.berry : tileHit.containsMouse ? "#c38491" : "#decaca"
+                color: Night.color((typeof win !== "undefined" && win.night === true), "#fffbf5", "surface")
+                border.color: tile.chosen ? win.berry : tileHit.containsMouse ? win.skin("#c38491", "edge") : win.skin("#decaca", "edge")
                 border.width: tile.chosen ? 2 : 1
                 Image {
                     id: miniature
@@ -211,7 +212,7 @@ Rectangle {
                 Note {
                     visible: miniature.status===Image.Error
                     anchors.centerIn: parent
-                    text: "Ошибка"
+                    text: qsTr("Ошибка")
                     font.pixelSize: 11
                     color: win.wine
                 }
@@ -227,11 +228,11 @@ Rectangle {
                 }
                 Rectangle {
                     x: 5; y: 5; width: Math.max(25,n.implicitWidth+10); height: 20
-                    color: tile.chosen ? win.berry : "#df352633"
+                    color: tile.chosen ? win.skin("#9e4964", "surface") : "#df352633"
                     radius: 3
                     Note {
                         id: n; anchors.centerIn: parent
-                        color: "#fff8ee"
+                        color: Night.color((typeof win !== "undefined" && win.night === true), "#fff8ee", "ink")
                         font.pixelSize: 11; font.bold: true
                         text: String(tile.index+1).padStart(2,"0")
                     }
@@ -239,14 +240,14 @@ Rectangle {
                 Button {
                     id: remove
                     objectName: "discardQueued"+tile.index
-                    Accessible.name: "Убрать фото "+(tile.index+1)
+                    Accessible.name: qsTr("Убрать фото ")+(tile.index+1)
                     anchors.top: parent.top; anchors.right: parent.right
                     width: 30; height: 30
                     focusPolicy: Qt.ClickFocus
                     background: Rectangle {
                         anchors.centerIn: parent
                         width: 20; height: 20; radius: 10
-                        color: remove.hovered ? win.berry : "#eefff9f0"
+                        color: remove.hovered ? win.skin("#9e4964", "surface") : win.skin("#eefff9f0", "surface")
                     }
                     contentItem: Text {
                         text: "×"

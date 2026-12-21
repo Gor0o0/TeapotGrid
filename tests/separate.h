@@ -180,8 +180,8 @@ inline int separateCheck(QQuickWindow *w, Studio &db, bool again) {
         check(qAbs(actual.x()*art.width()-QRectF(box).center().x())<1 &&
               qAbs(actual.y()*art.height()-QRectF(box).center().y())<1,"OCR center within 1 px");
     }
-    click("editLayer");
-    check(get("caption")->hasActiveFocus() && get("caption")->property("selectedText").toString()=="ГОРНЫЙ ВЕТЕР","edit button selects active text");
+    QTest::mouseDClick(w,Qt::LeftButton,{},at(0));QTest::qWait(150);
+    check(get("caption")->hasActiveFocus() && get("caption")->property("selectedText").toString()=="ГОРНЫЙ ВЕТЕР","double-click selects active text");
     QTest::keyClick(w,Qt::Key_Escape);QTest::qWait(150);
     QTest::mouseDClick(w,Qt::LeftButton,{},at(1));QTest::qWait(150);
     check(get("caption")->hasActiveFocus() && db.selected==1,"double-click edits chosen line");

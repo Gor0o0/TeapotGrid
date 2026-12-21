@@ -78,8 +78,8 @@ inline int compact24Check(QQuickWindow *w, Studio &db) {
     const auto frame=db.layerFrame(db.selected),pageBox=box("page");
     const QRectF ink(pageBox.left()+frame.x()*pageBox.width(),pageBox.top()+frame.y()*pageBox.height(),
                      frame.width()*pageBox.width(),frame.height()*pageBox.height());
-    check(w->contentItem()->boundingRect().contains(box("compactLayerCommands")),"layer actions fit next to the inspector");
-    key(Qt::Key_Escape);check(!get("compactLayerCommands") && get("layerMenuKey")->hasActiveFocus(),"Escape returns focus");
+    check(w->contentItem()->boundingRect().contains(box("bulkLayerCommands")),"layer actions fit next to the inspector");
+    key(Qt::Key_Escape);check(!get("bulkLayerCommands") && get("layerMenuKey")->hasActiveFocus(),"Escape returns focus");
     auto verifyMenu=[&](QString trigger,QString shotName){
         point(trigger);
         const auto b=box(trigger);
@@ -101,7 +101,7 @@ inline int compact24Check(QQuickWindow *w, Studio &db) {
         key(Qt::Key_Space);
         bounds(QPointF(b.center().x(),b.bottom()).toPoint());
         key(Qt::Key_Down);
-        check(get("chooseFont-manrope")->hasActiveFocus(),"arrow navigation");
+        check(get("chooseFont-builtin-sans")->hasActiveFocus(),"arrow navigation starts at the first result");
         QTest::mouseClick(w,Qt::LeftButton,{},QPoint(320,100));wait();
         check(!get("fontSurface"),"outside closes");
         click(trigger);shot(shotName);key(Qt::Key_Escape);
@@ -134,20 +134,21 @@ inline int compact24Check(QQuickWindow *w, Studio &db) {
     click("fontSizeSlider");check(layer()["size"].toInt()!=88,"size changed");
     click("placeCenter");check(qAbs(layer()["y"].toDouble()-.5)<.001,"centered");
     key(Qt::Key_Escape);check(!get("compactPlacementCommands"),"escape closes flyout");
-    click("layerMenuKey");
+    auto currentLayerMenu=[&]{ click("layerMenu"+QString::number(db.selected)); };
+    currentLayerMenu();
     check(get("compactLayerCommands") && w->contentItem()->boundingRect().contains(box("compactLayerCommands")),"layer flyout fits");
     click("layerDuplicate");
     check(db.slide()["layers"].toList().size()==2,"duplicate");
-    click("layerHide");check(layer()["hidden"].toBool(),"hidden");
-    click("layerHide");click("copyLayers");check(db.canPaste(),"copied");
+    currentLayerMenu();click("layerHide");check(layer()["hidden"].toBool(),"hidden");
+    currentLayerMenu();click("layerHide");currentLayerMenu();click("copyLayers");check(db.canPaste(),"copied");
     check(!get("compactLayerCommands"),"transfer closes layer commands");
     click("layerMenuKey");check(get("pasteLayers") && get("pasteLayers")->isEnabled(),"paste available on reopen");
     QTest::mouseClick(w,Qt::LeftButton,{},QPoint(450,110));wait();
-    check(!get("compactLayerCommands"),"outside closes flyout");
+    check(!get("bulkLayerCommands"),"outside closes flyout");
     check(get("layerRow0") && get("layerRow1") && get("layerEye0"),"compact inspector keeps real rows instead of a selector");
     click("compactRewrite");paste("rewriteDraft","Зелёный чай");click("rewriteApply");
     check(layer()["text"]=="Зелёный чай","rewrite");
-    click("layerMenuKey");click("compactSaveText");
+    currentLayerMenu();click("compactSaveText");
     check(!get("compactLayerCommands") && !db.project["texts"].toList().isEmpty(),"save text preset");
     click("caption");key(Qt::Key_F9);check(!get("toolsPane"),"stealth hides rail");
     key(Qt::Key_F9);check(get("compactFont") && mode("rightMode")==1,"restore compact rail");

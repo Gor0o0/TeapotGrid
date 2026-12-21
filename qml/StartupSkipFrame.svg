@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172" height="46" viewBox="0 0 172 46">
+<defs>
+<linearGradient id="metal" x1="0%" y1="0%" x2="95%" y2="100%"><stop stop-color="#dfae89"/><stop offset=".45" stop-color="#8f616c"/><stop offset=".74" stop-color="#c89180"/><stop offset="1" stop-color="#815669"/></linearGradient>
+<linearGradient id="wine" x2="0%" y2="100%"><stop stop-color="#42263a"/><stop offset="1" stop-color="#2a192e"/></linearGradient>
+</defs>
+<path d="M22 4h129q5 0 8 4l10 12q2 3 0 6l-10 12q-3 4-8 4H22q-9 0-13-7L3 25q-1-2 0-4l6-10q4-7 13-7Z" fill="#140e1b" opacity=".58" transform="translate(0 2)"/>
+<path d="M22 2.5h129q5 0 8 4l10 12q2 3 0 6l-10 12q-3 4-8 4H22q-9 0-13-7L3 23.5q-1-2 0-4l6-10q4-7 13-7Z" fill="url(#wine)" stroke="url(#metal)" stroke-width="1.25"/>
+<path d="M21 6.5h129q4 0 6 3l9 11.5-9 11.5q-2 3-6 3H21q-7 0-10-6l-4-9 4-8q3-6 10-6Z" fill="none" stroke="#ad807d" stroke-width=".66" opacity=".66"/>
+<circle cx="23" cy="21.5" r="13" fill="#513248" stroke="#aa7976" stroke-width=".9"/>
+<path d="m166 21.5 2-2 2 2-2 2Z" fill="#d2a183"/>
+</svg>

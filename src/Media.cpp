@@ -1,3 +1,4 @@
+#include "LocaleText.h"
 #include "Media.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -33,7 +34,7 @@ Map previews(QString root, QString file, const QImage &img) {
         if (img.width() > side || img.height() > side)
             view = img.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         if (!view.save(root + file + "." + QString::number(side) + ".png"))
-            return {{"error", "Ошибка записи превью"}};
+            return {{"error", QtUiText("Ошибка записи превью")}};
     }
     return {{"file", file}, {"w", img.width()}, {"h", img.height()}};
 }
@@ -85,7 +86,7 @@ void scoreLine(OcrLine &line) {
 Map recognize(QImage img, QPoint offset) {
     QTemporaryDir d;
     if (!d.isValid() || img.isNull())
-        return {{"error", "Ошибка временного каталога OCR"}};
+        return {{"error", QtUiText("Ошибка временного каталога OCR")}};
     const auto originalSize=img.size();
     if (qMax(img.width(),img.height())>2400)
         img=img.scaled(2400,2400,Qt::KeepAspectRatio,Qt::SmoothTransformation);
@@ -151,7 +152,7 @@ Map recognize(QImage img, QPoint offset) {
         finish();
     }
     if (!success)
-        return {{"error", "Не удалось запустить распознавание текста. Проверьте установку Tesseract."}};
+        return {{"error", QtUiText("Не удалось запустить распознавание текста. Проверьте установку Tesseract.")}};
     QList<OcrLine> qualified;
     for (auto line : candidates) {
         int agreement=0;
@@ -196,7 +197,7 @@ Map recognize(QImage img, QPoint offset) {
         texts << parts.join(' ');
     }
     Map result{{"words",words},{"text",texts.join('\n')}};
-    if (languageMissing) result["warning"]="Доступны не все языки распознавания (русский и английский).";
+    if (languageMissing) result["warning"]=QtUiText("Доступны не все языки распознавания (русский и английский).");
     return result;
 }
 // Work on a detached, auto-oriented copy. A failed photo never contributes
@@ -303,24 +304,24 @@ Map Media::ingest(QStringList paths, QString root, QString post, bool ocr, bool 
     if (!post.trimmed().isEmpty())
         texts << Map{{"source", "Telegram"}, {"text", post}};
     if (!QDir().mkpath(root))
-        return {{"error", "Папка недоступна"}};
+        return {{"error", QtUiText("Папка недоступна")}};
     QTemporaryDir staged(root + ".import-XXXXXX");
     if (!staged.isValid())
-        return {{"error", "Не удалось создать временную папку импорта"}};
+        return {{"error", QtUiText("Не удалось создать временную папку импорта")}};
     const auto working = staged.path() + "/";
     for (QString path : paths) {
         ++index;
         if (progress) progress(index,paths.size());
         QImage img = read(path);
         if (img.isNull())
-            return {{"error", "Файл повреждён, слишком большой или формат не подходит: " +
+            return {{"error", QtUiText("Файл повреждён, слишком большой или формат не подходит: ") +
                                   QFileInfo(path).fileName()}};
         QImageReader reader(path);
         reader.setDecideFormatFromContent(true);
         QString fmt = QString::fromLatin1(reader.format());
         QString file = uid() + "." + (fmt == "jpeg" ? "jpg" : fmt);
         if (!QFile::copy(path, working + file))
-            return {{"error", "Не удалось скопировать оригинал"}};
+            return {{"error", QtUiText("Не удалось скопировать оригинал")}};
         auto a = previews(working, file, img);
         if (a.contains("error"))
             return a;
@@ -355,9 +356,9 @@ Map Media::ingest(QStringList paths, QString root, QString post, bool ocr, bool 
     }
     if (!noText.isEmpty() || !failed.isEmpty()) {
         auto numbers=[](QStringList items){ return items.mid(0,6).join(", ")+(items.size()>6?"…":""); };
-        if (!noText.isEmpty()) warning+=" Нет текста OCR на фото № "+numbers(noText)+".";
-        if (!failed.isEmpty()) warning+=" Не удалось надёжно разделить фото № "+numbers(failed)+".";
-        warning=warning.trimmed()+" Оставлены оригиналы без наложения. Выберите «Область OCR».";
+        if (!noText.isEmpty()) warning+=QtUiText(" Нет текста OCR на фото № ")+numbers(noText)+".";
+        if (!failed.isEmpty()) warning+=QtUiText(" Не удалось надёжно разделить фото № ")+numbers(failed)+".";
+        warning=warning.trimmed()+QtUiText(" Оставлены оригиналы без наложения. Выберите «Область OCR».");
     }
     QStringList moved;
     const auto stagedFiles=QDir(working).entryList(QDir::Files | QDir::NoSymLinks);
@@ -365,7 +366,7 @@ Map Media::ingest(QStringList paths, QString root, QString post, bool ocr, bool 
         if (!QFile::rename(working + file, root + file)) {
             for (const auto &ours : moved)
                 QFile::remove(root + ours);
-            return {{"error", "Не удалось записать импорт. Существующий проект не изменён."}};
+            return {{"error", QtUiText("Не удалось записать импорт. Существующий проект не изменён.")}};
         }
         moved << file;
     }
@@ -374,24 +375,24 @@ Map Media::ingest(QStringList paths, QString root, QString post, bool ocr, bool 
 Map Media::region(QString root, Map a, QRectF rect, bool heal) {
     auto img = read(root + a["file"].toString());
     if (img.isNull())
-        return {{"error", "Оригинал недоступен"}};
+        return {{"error", QtUiText("Оригинал недоступен")}};
     QRect box = QRectF(rect.x() * img.width(), rect.y() * img.height(), rect.width() * img.width(),
                        rect.height() * img.height())
                     .normalized()
                     .toAlignedRect()
                     .intersected(img.rect());
     if (box.width() < 3 || box.height() < 3)
-        return {{"error", "Выделите прямоугольник мышью"}};
+        return {{"error", QtUiText("Выделите прямоугольник мышью")}};
     if (!heal) {
         auto t = recognize(img.copy(box), box.topLeft());
         t["source"] = "OCR • область";
         t["file"] = a["file"];
         if (!t.contains("error") && t["text"].toString().isEmpty())
-            return {{"error", "В выделении не найден текст."}};
+            return {{"error", QtUiText("В выделении не найден текст.")}};
         return t;
     }
     if (box.width() * box.height() > img.width() * img.height() * .40)
-        return {{"error", "Выделите меньшую область для восстановления"}};
+        return {{"error", QtUiText("Выделите меньшую область для восстановления")}};
     try {
         cv::setNumThreads(1);
         auto roi = box.adjusted(-32, -32, 32, 32).intersected(img.rect());
@@ -411,7 +412,7 @@ Map Media::region(QString root, Map a, QRectF rect, bool heal) {
         QString file = uid() + ".png";
         if (!img.save(root + file)) {
             QFile::remove(root + file);
-            return {{"error", "Ошибка записи PNG"}};
+            return {{"error", QtUiText("Ошибка записи PNG")}};
         }
         auto result = previews(root, file, img);
         if (result.contains("error")) {
@@ -424,20 +425,20 @@ Map Media::region(QString root, Map a, QRectF rect, bool heal) {
         }
         return result;
     } catch (const cv::Exception &) {
-        return {{"error", "Не удалось восстановить область"}};
+        return {{"error", QtUiText("Не удалось восстановить область")}};
     }
 }
 Map Media::exportSlides(QString root, List slides, QString destination, int only) {
     if (destination.isEmpty())
-        return {{"error", "Не выбрана папка."}};
+        return {{"error", QtUiText("Не выбрана папка.")}};
     if (slides.isEmpty() || only < -1 || only >= slides.size())
-        return {{"error", "Нет слайдов для экспорта."}};
+        return {{"error", QtUiText("Нет слайдов для экспорта.")}};
     if (!QDir().mkpath(destination))
-        return {{"error", "Не удалось открыть папку назначения. Выберите другую папку."}};
+        return {{"error", QtUiText("Не удалось открыть папку назначения. Выберите другую папку.")}};
     QDir parent(destination);
     QTemporaryDir staged(parent.absoluteFilePath(".teapotgrid-export-XXXXXX"));
     if (!staged.isValid())
-        return {{"error", "В эту папку нельзя записать файлы. Выберите другую папку."}};
+        return {{"error", QtUiText("В эту папку нельзя записать файлы. Выберите другую папку.")}};
     int count = 0;
     for (int i = 0; i < slides.size(); i++) {
         if (only >= 0 && i != only)
@@ -445,16 +446,16 @@ Map Media::exportSlides(QString root, List slides, QString destination, int only
         const auto s = slides.at(i).toMap();
         const auto img = Project::render(read(root + s.value("image").toMap().value("file").toString()), s);
         if (img.isNull())
-            return {{"error", QString("Не удалось прочитать фон слайда %1. Проверьте исходник или замените фон.").arg(i + 1)}};
+            return {{"error", QString(QtUiText("Не удалось прочитать фон слайда %1. Проверьте исходник или замените фон.")).arg(i + 1)}};
         QSaveFile f(staged.filePath(QString("%1.png").arg(i + 1, 3, 10, QChar('0'))));
         if (!f.open(QIODevice::WriteOnly) || !img.save(&f, "PNG") || !f.commit())
-            return {{"error", QString("Не удалось записать слайд %1. Проверьте свободное место или выберите другую папку.").arg(i + 1)}};
+            return {{"error", QString(QtUiText("Не удалось записать слайд %1. Проверьте свободное место или выберите другую папку.")).arg(i + 1)}};
         ++count;
     }
     const auto name = "TeapotGrid-" + uid().left(8);
     const auto dir = parent.absoluteFilePath(name);
     if (!parent.rename(QFileInfo(staged.path()).fileName(), name))
-        return {{"error", "Не удалось сохранить папку со слайдами. Выберите другую папку и повторите."}};
+        return {{"error", QtUiText("Не удалось сохранить папку со слайдами. Выберите другую папку и повторите.")}};
     staged.setAutoRemove(false);
     return {{"path",dir}, {"count", count}};
 }

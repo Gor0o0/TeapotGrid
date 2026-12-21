@@ -1,3 +1,4 @@
+#include "LocaleText.h"
 #include "Media.h"
 #include <QEventLoop>
 #include <QFile>
@@ -45,11 +46,11 @@ QByteArray request(QUrl url, QString &error, int limit, QByteArray payload = {},
     if (rep->error() != QNetworkReply::NoError || code != 200 || rep->bytesAvailable() > limit) {
         if (url.host() == "t.me" && (code == 403 || code == 404)) {
             error = code == 403
-                ? QString("Telegram отклонил запрос (403). Проверьте доступ к посту в Telegram или сохраните фото и добавьте их вручную.")
-                : QString("Пост не найден (404). Проверьте ссылку или выберите файлы.");
+                ? QString(QtUiText("Telegram отклонил запрос (403). Проверьте доступ к посту в Telegram или сохраните фото и добавьте их вручную."))
+                : QString(QtUiText("Пост не найден (404). Проверьте ссылку или выберите файлы."));
             return {};
         }
-        error = QString("Не удалось загрузить %1 • HTTP %2 • %3")
+        error = QString(QtUiText("Не удалось загрузить %1 • HTTP %2 • %3"))
                     .arg(url.host())
                     .arg(code)
                     .arg(rep->errorString());
@@ -84,12 +85,12 @@ Map Media::parse(const QString &html) {
             !(url.host().endsWith(".cdn-telegram.org") ||
               url.host().endsWith(".telegram-cdn.org") || url.host().endsWith(".telesco.pe") ||
               url.host() == "t.me"))
-            return {{"error", "Неподдерживаемая ссылка на фото. Альбом не добавлен."}};
+            return {{"error", QtUiText("Неподдерживаемая ссылка на фото. Альбом не добавлен.")}};
         if (!urls.contains(u))
             urls << u;
     }
     if (urls.size() > 10)
-        return {{"error", "Слишком много фото для одного сообщения."}};
+        return {{"error", QtUiText("Слишком много фото для одного сообщения.")}};
     QStringList parts;
     auto blocks =
         RE(R"(<div[^>]*class=["'][^"']*\btgme_widget_message_text\b[^"']*["'][^>]*>(.*?)</div>)",
@@ -101,13 +102,13 @@ Map Media::parse(const QString &html) {
             parts << t;
     }
     if (urls.isEmpty() && parts.isEmpty())
-        return {{"error", "Пост закрыт, недоступен или пуст. Можно добавить файлы вручную."}};
+        return {{"error", QtUiText("Пост закрыт, недоступен или пуст. Можно добавить файлы вручную.")}};
     return {{"urls", urls}, {"post", parts.join("\n")}};
 }
 Map Media::fetch(QString link, QString temp) {
     QString path = postPath(link), error;
     if (path.isEmpty())
-        return {{"error", "Нужна публичная ссылка вида https://t.me/канал/123"}};
+        return {{"error", QtUiText("Нужна публичная ссылка вида https://t.me/канал/123")}};
     auto html = request(QUrl("https://t.me/" + path + "?embed=1&mode=tme"), error, 4000000);
     if (!error.isEmpty())
         return {{"error", error}};
@@ -119,7 +120,7 @@ Map Media::fetch(QString link, QString temp) {
             return {{"error", error}};
         QFile f(temp + "/" + QString::number(paths.size()) + ".jpg");
         if (bytes.isEmpty() || !f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size())
-            return {{"error", "Не удалось получить весь альбом."}};
+            return {{"error", QtUiText("Не удалось получить весь альбом.")}};
         paths << f.fileName();
     }
     result["paths"] = paths;

@@ -113,7 +113,7 @@ inline int layers27Check(QQuickWindow *w, Studio &db) {
     wait();
     check(texts().last()=="Заметка 6","Escape cancels reorder even after auto scroll");
     db.select(8); wait();
-    click("layerMenuKey");click("removeLayer");
+    click("layerMenu8");click("removeLayer");
     check(texts().size()==8&&!texts().contains("Заметка 6"),"remove works in overflow");
     click("editorUndo");
     check(texts().last()=="Заметка 6","remove is undoable");
