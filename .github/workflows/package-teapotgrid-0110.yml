@@ -1,0 +1,169 @@
+name: Package TeapotGrid 0.11.0 for Windows
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/package-teapotgrid-0110.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: teapotgrid-release-0110-windows
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '2df5a41df72376297e58adc4dfbbd849de46a877'
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-imageformats
+            mingw-w64-ucrt-x86_64-opencv
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-tesseract-ocr
+            mingw-w64-ucrt-x86_64-tesseract-data-eng
+            mingw-w64-ucrt-x86_64-tesseract-data-rus
+      - name: Build and collect the portable application
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 2df5a41df72376297e58adc4dfbbd849de46a877
+          stage="$PWD/portable"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$(cygpath -m /ucrt64)"
+          cmake --build build --parallel 3
+          mkdir -p "$stage/ocr/tessdata"
+          cp build/TeapotGrid.exe "$stage/"
+          windeploy="$(find /ucrt64 -iname 'windeployqt*.exe' -print -quit)"
+          test -n "$windeploy"
+          "$windeploy" --release --no-translations --no-compiler-runtime --qmldir "$PWD/qml" "$stage/TeapotGrid.exe"
+          cp /ucrt64/bin/tesseract.exe "$stage/ocr/"
+          for lang in eng rus; do
+            data="$(find /ucrt64/share -name "$lang.traineddata" -print -quit)"
+            test -n "$data"
+            cp "$data" "$stage/ocr/tessdata/"
+          done
+          cp CHANGELOG.md "$stage/"
+          mkdir -p "$stage/Examples"
+          cp tests/[0-5].svg "$stage/Examples/"
+          if test -d /ucrt64/share/licenses; then
+            cp -R /ucrt64/share/licenses "$stage/Third-party licenses"
+          fi
+          pacman -Q > "$stage/Build dependencies.txt"
+          # The deploy tool handles Qt, not third-party PE dependencies.
+          # Resolve imports of the actual EXE and plugins from UCRT64.
+          export TG_MSYS_BIN="$(cygpath -w /ucrt64/bin)"
+          python - <<'PY'
+          import os, re, shutil, subprocess
+          from collections import deque
+          from pathlib import Path
+          stage = Path("portable").resolve()
+          bin_dir = Path(os.environ["TG_MSYS_BIN"])
+          system = Path(os.environ["SYSTEMROOT"]) / "System32"
+          runtime = {p.name.lower(): p for p in bin_dir.glob("*.dll")}
+          for folder in (stage, stage / "ocr"):
+              seeds = folder.rglob("*") if folder == stage else folder.iterdir()
+              scan = deque(p for p in seeds
+                  if p.suffix.lower() in (".dll", ".exe")
+                  and (folder != stage or stage / "ocr" not in p.parents))
+              seen = set()
+              while scan:
+                  pe = scan.popleft()
+                  if pe in seen:
+                      continue
+                  seen.add(pe)
+                  text = subprocess.check_output(["objdump", "-p", str(pe)], text=True, errors="replace")
+                  for dll in re.findall(r"DLL Name:\s*([^\s]+)", text):
+                      name = dll.lower()
+                      if (folder / dll).is_file() or (pe.parent / dll).is_file():
+                          continue
+                      if name in runtime:
+                          target = folder / runtime[name].name
+                          shutil.copy2(runtime[name], target)
+                          scan.append(target)
+                      elif name.startswith(("api-ms-win-", "ext-ms-win-")) or (system / dll).is_file():
+                          continue
+                      else:
+                          raise SystemExit(f"Unresolved dependency: {dll} required by {pe.name}")
+              print(f"Checked dependency closure for {folder.name}: {len(seen)} PE files")
+          PY
+      - name: Smoke-test the extracted bundle on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = (Resolve-Path 'portable').Path
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $env:TESSDATA_PREFIX = Join-Path $stage 'ocr\tessdata'
+          $languages = & (Join-Path $stage 'ocr\tesseract.exe') --list-langs 2>&1
+          $languages
+          if ($LASTEXITCODE -ne 0 -or $languages -notcontains 'eng' -or $languages -notcontains 'rus') {
+            throw 'The packaged OCR executable failed or a language is missing.'
+          }
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'TeapotGrid smoke roaming'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'TeapotGrid smoke local'
+          $exe = Join-Path $stage 'TeapotGrid.exe'
+          try {
+            $app = Start-Process -FilePath $exe -WorkingDirectory $stage -PassThru
+            for ($i=0; $i -lt 50; $i++) {
+              Start-Sleep -Milliseconds 400
+              $app.Refresh()
+              if ($app.HasExited) { throw "Packaged EXE exited during start: $($app.ExitCode)" }
+              if ($app.MainWindowHandle -ne 0) { break }
+            }
+            if ($app.MainWindowHandle -eq 0) { throw 'Packaged EXE did not open a window.' }
+            Write-Output 'PASS: standalone Windows window appeared, with only Windows directories on PATH.'
+          } finally {
+            if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+          }
+      - name: Create the download
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $help = @'
+          TeapotGrid 0.11.0 (Windows x64)
+          Extract the entire ZIP into one folder and run TeapotGrid.exe.
+          Keep the EXE, DLLs and subfolders together. Tesseract OCR (English and Russian) is included.
+          Windows may warn that the executable is not signed.
+          '@
+          Set-Content -Path 'portable\Start here.txt' -Value $help -Encoding utf8
+          $zip = 'TeapotGrid-0.11.0-Windows-x64.zip'
+          Compress-Archive -Path 'portable\*' -DestinationPath "artifacts\$zip" -CompressionLevel Optimal
+          $sum = (Get-FileHash -Algorithm SHA256 "artifacts\$zip").Hash.ToLowerInvariant()
+          Set-Content -Path 'artifacts\SHA256SUMS.txt' -Value "$sum  $zip" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TeapotGrid-0.11.0-Windows-x64
+          path: artifacts/*
+          if-no-files-found: error
+          compression-level: 0
+
+  attach:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TeapotGrid-0.11.0-Windows-x64
+          path: artifacts
+      - name: Publish verified Windows download on the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: artifacts
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+          gh release upload v0.11.0 TeapotGrid-0.11.0-Windows-x64.zip SHA256SUMS.txt --repo Gor0o0/TeapotGrid
