@@ -53,6 +53,11 @@ jobs:
           windeploy="$(find /ucrt64 -iname 'windeployqt*.exe' -print -quit)"
           test -n "$windeploy"
           "$windeploy" --release --no-translations --no-compiler-runtime --qmldir "$PWD/qml" "$stage/TeapotGrid.exe"
+          # MSYS2 uses share/qt6/qml in its development installation.
+          # Make Qt resolve the deployed QML and plugins beside the EXE.
+          printf '[Paths]\nPrefix=.\nLibraries=.\nPlugins=.\nQmlImports=qml\n' > "$stage/qt.conf"
+          test -f "$stage/platforms/qwindows.dll"
+          test -f "$stage/qml/QtQuick/Controls/Basic/qmldir"
           cp /ucrt64/bin/tesseract.exe "$stage/ocr/"
           for lang in eng rus; do
             data="$(find /ucrt64/share -name "$lang.traineddata" -print -quit)"
@@ -118,12 +123,18 @@ jobs:
           $env:APPDATA = Join-Path $env:RUNNER_TEMP 'TeapotGrid smoke roaming'
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'TeapotGrid smoke local'
           $exe = Join-Path $stage 'TeapotGrid.exe'
+          $env:QT_FORCE_STDERR_LOGGING = '1'
+          $env:QML_IMPORT_TRACE = '1'
+          $stderr = Join-Path $env:RUNNER_TEMP 'teapotgrid-startup-stderr.log'
           try {
-            $app = Start-Process -FilePath $exe -WorkingDirectory $stage -PassThru
+            $app = Start-Process -FilePath $exe -WorkingDirectory $stage -RedirectStandardError $stderr -PassThru
             for ($i=0; $i -lt 50; $i++) {
               Start-Sleep -Milliseconds 400
               $app.Refresh()
-              if ($app.HasExited) { throw "Packaged EXE exited during start: $($app.ExitCode)" }
+              if ($app.HasExited) {
+                if (Test-Path $stderr) { Get-Content $stderr -Tail 160 }
+                throw "Packaged EXE exited during start: $($app.ExitCode)"
+              }
               if ($app.MainWindowHandle -ne 0) { break }
             }
             if ($app.MainWindowHandle -eq 0) { throw 'Packaged EXE did not open a window.' }
